@@ -33,10 +33,14 @@ import org.mapsforge.map.writer.util.*;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.BufferOverflowException;
 import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -260,6 +264,12 @@ public final class MapFileWriter {
     static final int WAY_BUFFER_SIZE = 0x100000; // 10MB
 
     static final int WAY_DATA_BUFFER_SIZE = 0xA00000; // 10MB
+
+    /**
+     * Size of each buffer of a tile worker. Most tiles are much smaller; a tile that does not fit is written again
+     * with buffers of the full sizes above.
+     */
+    static final int WORKER_BUFFER_SIZE = 0x100000; // 1MB
 
     // private static final CoastlineHandler COASTLINE_HANDLER = new
     // CoastlineHandler();
@@ -802,31 +812,50 @@ public final class MapFileWriter {
         indexBuffer.put(indexBytes);
     }
 
+    private static class TileBuffers {
+        final ByteBuffer tileBuffer;
+        final ByteBuffer poiDataBuffer;
+        final ByteBuffer wayDataBuffer;
+        final ByteBuffer wayBuffer;
+
+        /**
+         * @param maxSize the size of each buffer, capped at its full size
+         */
+        TileBuffers(int maxSize) {
+            this.tileBuffer = ByteBuffer.allocate(Math.min(maxSize, TILE_BUFFER_SIZE));
+            this.poiDataBuffer = ByteBuffer.allocate(Math.min(maxSize, POI_DATA_BUFFER_SIZE));
+            this.wayDataBuffer = ByteBuffer.allocate(Math.min(maxSize, WAY_DATA_BUFFER_SIZE));
+            this.wayBuffer = ByteBuffer.allocate(Math.min(maxSize, WAY_BUFFER_SIZE));
+        }
+    }
+
+    private static class PendingTile {
+        final TileCoordinate coordinate;
+        final Future<byte[]> future;
+
+        PendingTile(TileCoordinate coordinate, Future<byte[]> future) {
+            this.coordinate = coordinate;
+            this.future = future;
+        }
+    }
+
+    private static final byte[] EMPTY_TILE = new byte[0];
+
     private static void processTile(MapWriterConfiguration configuration, TileCoordinate tileCoordinate,
-                                    TileBasedDataProcessor dataProcessor, LoadingCache<TDWay, Geometry> jtsGeometryCache,
-                                    int zoomIntervalIndex, ByteBuffer tileBuffer, ByteBuffer poiDataBuffer, ByteBuffer wayDataBuffer,
+                                    byte minZoomCurrentInterval, byte maxZoomCurrentInterval,
+                                    Map<Byte, List<TDNode>> poisByZoomlevel, Map<Byte, List<TDWay>> waysByZoomlevel,
+                                    LoadingCache<TDWay, Geometry> jtsGeometryCache, boolean parallelWays,
+                                    ByteBuffer tileBuffer, ByteBuffer poiDataBuffer, ByteBuffer wayDataBuffer,
                                     ByteBuffer wayBuffer) {
         tileBuffer.clear();
         poiDataBuffer.clear();
         wayDataBuffer.clear();
         wayBuffer.clear();
 
-        final TileData currentTile = dataProcessor.getTile(zoomIntervalIndex, tileCoordinate.getX(),
-                tileCoordinate.getY());
-
         final int currentTileLat = LatLongUtils.degreesToMicrodegrees(MercatorProjection.tileYToLatitude(
                 tileCoordinate.getY(), tileCoordinate.getZoomlevel()));
         final int currentTileLon = LatLongUtils.degreesToMicrodegrees(MercatorProjection.tileXToLongitude(
                 tileCoordinate.getX(), tileCoordinate.getZoomlevel()));
-
-        final byte minZoomCurrentInterval = dataProcessor.getZoomIntervalConfiguration().getMinZoom(zoomIntervalIndex);
-        final byte maxZoomCurrentInterval = dataProcessor.getZoomIntervalConfiguration().getMaxZoom(zoomIntervalIndex);
-
-        // write amount of POIs and ways for each zoom level
-        Map<Byte, List<TDNode>> poisByZoomlevel = currentTile.poisByZoomlevel(minZoomCurrentInterval,
-                maxZoomCurrentInterval);
-        Map<Byte, List<TDWay>> waysByZoomlevel = currentTile.waysByZoomlevel(minZoomCurrentInterval,
-                maxZoomCurrentInterval);
 
         if (!poisByZoomlevel.isEmpty() || !waysByZoomlevel.isEmpty()) {
             if (configuration.isDebugStrings()) {
@@ -861,40 +890,40 @@ public final class MapFileWriter {
 
                 List<TDWay> ways = waysByZoomlevel.get(Byte.valueOf(zoomlevel));
                 if (ways != null) {
-                    List<WayPreprocessingCallable> callables = new ArrayList<>();
-                    for (TDWay way : ways) {
-                        if (!way.isInvalid()) {
-                            callables.add(new WayPreprocessingCallable(way, tileCoordinate, tileAsGeometry,
-                                    maxZoomCurrentInterval, jtsGeometryCache, configuration));
-                        }
-                    }
-                    try {
-                        List<Future<WayPreprocessingResult>> futures = EXECUTOR_SERVICE.invokeAll(callables);
-                        for (Future<WayPreprocessingResult> wprFuture : futures) {
-                            WayPreprocessingResult wpr;
-                            try {
-                                wpr = wprFuture.get();
-                            } catch (ExecutionException e) {
-                                LOGGER.log(Level.WARNING, "error in parallel preprocessing of ways", e);
-                                continue;
+                    if (parallelWays) {
+                        List<WayPreprocessingCallable> callables = new ArrayList<>();
+                        for (TDWay way : ways) {
+                            if (!way.isInvalid()) {
+                                callables.add(new WayPreprocessingCallable(way, tileCoordinate, tileAsGeometry,
+                                        maxZoomCurrentInterval, jtsGeometryCache, configuration));
                             }
-                            if (wpr != null) {
-                                wayBuffer.clear();
-                                // increment count of ways on this zoom level
-                                entitiesPerZoomLevel[indexEntitiesPerZoomLevelTable][1]++;
-                                if (configuration.isDebugStrings()) {
-                                    writeWaySignature(wpr.getWay(), wayDataBuffer);
+                        }
+                        try {
+                            List<Future<WayPreprocessingResult>> futures = EXECUTOR_SERVICE.invokeAll(callables);
+                            for (Future<WayPreprocessingResult> wprFuture : futures) {
+                                WayPreprocessingResult wpr;
+                                try {
+                                    wpr = wprFuture.get();
+                                } catch (ExecutionException e) {
+                                    LOGGER.log(Level.WARNING, "error in parallel preprocessing of ways", e);
+                                    continue;
                                 }
-                                processWay(wpr, wpr.getWay(), currentTileLat, currentTileLon, wayBuffer);
-                                // write size of way to way data buffer
-                                wayDataBuffer.put(Serializer.getVariableByteUnsigned(wayBuffer.position()));
-                                // write way data to way data buffer
-                                wayDataBuffer.put(wayBuffer.array(), 0, wayBuffer.position());
+                                writePreprocessedWay(wpr, configuration, currentTileLat, currentTileLon,
+                                        entitiesPerZoomLevel, indexEntitiesPerZoomLevelTable, wayDataBuffer, wayBuffer);
+                            }
+                        } catch (InterruptedException e) {
+                            LOGGER.log(Level.WARNING, "error in parallel preprocessing of ways", e);
+                            throw new RuntimeException(e);
+                        }
+                    } else {
+                        for (TDWay way : ways) {
+                            if (!way.isInvalid()) {
+                                WayPreprocessingResult wpr = new WayPreprocessingCallable(way, tileCoordinate,
+                                        tileAsGeometry, maxZoomCurrentInterval, jtsGeometryCache, configuration).call();
+                                writePreprocessedWay(wpr, configuration, currentTileLat, currentTileLon,
+                                        entitiesPerZoomLevel, indexEntitiesPerZoomLevelTable, wayDataBuffer, wayBuffer);
                             }
                         }
-                    } catch (InterruptedException e) {
-                        LOGGER.log(Level.WARNING, "error in parallel preprocessing of ways", e);
-                        throw new RuntimeException(e);
                     }
                 }
             }
@@ -907,6 +936,25 @@ public final class MapFileWriter {
             tileBuffer.put(poiDataBuffer.array(), 0, poiDataBuffer.position());
             // write way data to buffer
             tileBuffer.put(wayDataBuffer.array(), 0, wayDataBuffer.position());
+        }
+    }
+
+    private static void writePreprocessedWay(WayPreprocessingResult wpr, MapWriterConfiguration configuration,
+                                             int currentTileLat, int currentTileLon, int[][] entitiesPerZoomLevel,
+                                             int indexEntitiesPerZoomLevelTable, ByteBuffer wayDataBuffer,
+                                             ByteBuffer wayBuffer) {
+        if (wpr != null) {
+            wayBuffer.clear();
+            // increment count of ways on this zoom level
+            entitiesPerZoomLevel[indexEntitiesPerZoomLevelTable][1]++;
+            if (configuration.isDebugStrings()) {
+                writeWaySignature(wpr.getWay(), wayDataBuffer);
+            }
+            processWay(wpr, wpr.getWay(), currentTileLat, currentTileLon, wayBuffer);
+            // write size of way to way data buffer
+            wayDataBuffer.put(Serializer.getVariableByteUnsigned(wayBuffer.position()));
+            // write way data to way data buffer
+            wayDataBuffer.put(wayBuffer.array(), 0, wayBuffer.position());
         }
     }
 
@@ -938,17 +986,14 @@ public final class MapFileWriter {
         int processedTiles = 0;
 
         final byte baseZoomCurrentInterval = dataStore.getZoomIntervalConfiguration().getBaseZoom(zoomIntervalIndex);
+        final byte minZoomCurrentInterval = dataStore.getZoomIntervalConfiguration().getMinZoom(zoomIntervalIndex);
+        final byte maxZoomCurrentInterval = dataStore.getZoomIntervalConfiguration().getMaxZoom(zoomIntervalIndex);
 
         final int tileAmountInBytes = lengthX * lengthY * BYTE_AMOUNT_SUBFILE_INDEX_PER_TILE;
         final int indexBufferSize = tileAmountInBytes
                 + (configuration.isDebugStrings() ? DEBUG_INDEX_START_STRING.getBytes(UTF8_CHARSET).length : 0);
 
         final ByteBuffer indexBuffer = ByteBuffer.allocate(indexBufferSize);
-        final ByteBuffer tileBuffer = ByteBuffer.allocate(TILE_BUFFER_SIZE);
-        final ByteBuffer wayDataBuffer = ByteBuffer.allocate(WAY_DATA_BUFFER_SIZE);
-        final ByteBuffer wayBuffer = ByteBuffer.allocate(WAY_BUFFER_SIZE);
-        final ByteBuffer poiDataBuffer = ByteBuffer.allocate(POI_DATA_BUFFER_SIZE);
-
         final ByteBuffer multipleTilesBuffer = ByteBuffer.allocate(TILES_BUFFER_SIZE);
 
         // write debug strings for tile index segment if necessary
@@ -959,29 +1004,155 @@ public final class MapFileWriter {
         long currentSubfileOffset = indexBufferSize;
         randomAccessFile.seek(startPositionSubfile + indexBufferSize);
 
-        for (int tileY = upperLeft.getY(); tileY < upperLeft.getY() + lengthY; tileY++) {
-            for (int tileX = upperLeft.getX(); tileX < upperLeft.getX() + lengthX; tileX++) {
-                TileCoordinate tileCoordinate = new TileCoordinate(tileX, tileY, baseZoomCurrentInterval);
+        final int threads = configuration.getThreads();
+        final boolean parallelTiles = threads > 1 && amountTiles > threads;
 
-                processIndexEntry(tileCoordinate, indexBuffer, currentSubfileOffset);
-                processTile(configuration, tileCoordinate, dataStore, jtsGeometryCache, zoomIntervalIndex, tileBuffer,
-                        poiDataBuffer, wayDataBuffer, wayBuffer);
-                currentSubfileOffset += tileBuffer.position();
+        if (!parallelTiles) {
+            final ByteBuffer tileBuffer = ByteBuffer.allocate(TILE_BUFFER_SIZE);
+            final ByteBuffer wayDataBuffer = ByteBuffer.allocate(WAY_DATA_BUFFER_SIZE);
+            final ByteBuffer wayBuffer = ByteBuffer.allocate(WAY_BUFFER_SIZE);
+            final ByteBuffer poiDataBuffer = ByteBuffer.allocate(POI_DATA_BUFFER_SIZE);
 
-                writeTile(multipleTilesBuffer, tileBuffer, randomAccessFile);
+            for (int tileY = upperLeft.getY(); tileY < upperLeft.getY() + lengthY; tileY++) {
+                for (int tileX = upperLeft.getX(); tileX < upperLeft.getX() + lengthX; tileX++) {
+                    TileCoordinate tileCoordinate = new TileCoordinate(tileX, tileY, baseZoomCurrentInterval);
+                    TileData currentTile = dataStore.getTile(zoomIntervalIndex, tileX, tileY);
+                    Map<Byte, List<TDNode>> poisByZoomlevel = currentTile.poisByZoomlevel(minZoomCurrentInterval,
+                            maxZoomCurrentInterval);
+                    Map<Byte, List<TDWay>> waysByZoomlevel = currentTile.waysByZoomlevel(minZoomCurrentInterval,
+                            maxZoomCurrentInterval);
 
-                if (++processedTiles % amountOfTilesInPercentStep == 0) {
-                    if (processedTiles == amountTiles) {
-                        LOGGER.info("written 100% of sub file for zoom interval " + (zoomIntervalIndex + 1) + " (" + dataStore.getZoomIntervalConfiguration().toString(zoomIntervalIndex) + ")");
-                    } else {
-                        LOGGER.info("written " + Math.round(processedTiles / amountOfTilesInPercentStep / PROGRESS_PERCENT_STEP * 100)
-                                + "% of sub file for zoom interval " + (zoomIntervalIndex + 1) + " (" + dataStore.getZoomIntervalConfiguration().toString(zoomIntervalIndex) + ")");
+                    processIndexEntry(tileCoordinate, indexBuffer, currentSubfileOffset);
+                    processTile(configuration, tileCoordinate, minZoomCurrentInterval, maxZoomCurrentInterval,
+                            poisByZoomlevel, waysByZoomlevel, jtsGeometryCache, true, tileBuffer,
+                            poiDataBuffer, wayDataBuffer, wayBuffer);
+                    currentSubfileOffset += tileBuffer.position();
+
+                    writeTile(multipleTilesBuffer, tileBuffer.array(), tileBuffer.position(), randomAccessFile);
+                    processedTiles = logSubfileProgress(processedTiles, amountTiles, amountOfTilesInPercentStep,
+                            zoomIntervalIndex, dataStore);
+                }
+            }
+        } else {
+            final int maxActiveFutures = threads * 8;
+            final BlockingQueue<TileBuffers> bufferPool = new ArrayBlockingQueue<>(threads);
+            for (int i = 0; i < threads; i++) {
+                bufferPool.add(new TileBuffers(WORKER_BUFFER_SIZE));
+            }
+            final Deque<PendingTile> inFlight = new ArrayDeque<>(maxActiveFutures + 1);
+            int activeFutures = 0;
+
+            try {
+                for (int tileY = upperLeft.getY(); tileY < upperLeft.getY() + lengthY; tileY++) {
+                    for (int tileX = upperLeft.getX(); tileX < upperLeft.getX() + lengthX; tileX++) {
+                        final TileCoordinate tileCoordinate = new TileCoordinate(tileX, tileY, baseZoomCurrentInterval);
+                        final TileData currentTile;
+                        synchronized (dataStore) {
+                            currentTile = dataStore.getTile(zoomIntervalIndex, tileX, tileY);
+                        }
+                        final Map<Byte, List<TDNode>> poisByZoomlevel = currentTile.poisByZoomlevel(
+                                minZoomCurrentInterval, maxZoomCurrentInterval);
+                        final Map<Byte, List<TDWay>> waysByZoomlevel = currentTile.waysByZoomlevel(
+                                minZoomCurrentInterval, maxZoomCurrentInterval);
+
+                        if (poisByZoomlevel.isEmpty() && waysByZoomlevel.isEmpty()) {
+                            if (inFlight.isEmpty()) {
+                                processIndexEntry(tileCoordinate, indexBuffer, currentSubfileOffset);
+                                processedTiles = logSubfileProgress(processedTiles, amountTiles,
+                                        amountOfTilesInPercentStep, zoomIntervalIndex, dataStore);
+                            } else {
+                                inFlight.addLast(new PendingTile(tileCoordinate, null));
+                            }
+                        } else {
+                            Future<byte[]> future = EXECUTOR_SERVICE.submit(new Callable<byte[]>() {
+                                @Override
+                                public byte[] call() throws Exception {
+                                    TileBuffers buffers = bufferPool.take();
+                                    // writing the tile may mark some of its ways as invalid
+                                    List<TDWay> validWays = new ArrayList<>();
+                                    for (List<TDWay> ways : waysByZoomlevel.values()) {
+                                        for (TDWay way : ways) {
+                                            if (!way.isInvalid()) {
+                                                validWays.add(way);
+                                            }
+                                        }
+                                    }
+                                    try {
+                                        return serialize(buffers);
+                                    } catch (BufferOverflowException e) {
+                                        // rare: the tile is too large for the worker buffers, so write it again
+                                        // with full-size buffers, from the same way states as the first time
+                                        for (TDWay way : validWays) {
+                                            way.setInvalid(false);
+                                        }
+                                        return serialize(new TileBuffers(Integer.MAX_VALUE));
+                                    } finally {
+                                        bufferPool.put(buffers);
+                                    }
+                                }
+
+                                private byte[] serialize(TileBuffers buffers) {
+                                    processTile(configuration, tileCoordinate, minZoomCurrentInterval,
+                                            maxZoomCurrentInterval, poisByZoomlevel, waysByZoomlevel,
+                                            jtsGeometryCache, false, buffers.tileBuffer, buffers.poiDataBuffer,
+                                            buffers.wayDataBuffer, buffers.wayBuffer);
+                                    int len = buffers.tileBuffer.position();
+                                    return len == 0 ? EMPTY_TILE : Arrays.copyOf(buffers.tileBuffer.array(), len);
+                                }
+                            });
+                            inFlight.addLast(new PendingTile(tileCoordinate, future));
+                            activeFutures++;
+                        }
+
+                        // Drain already-completed tiles (and trailing empty tiles) without blocking
+                        while (!inFlight.isEmpty()
+                                && (inFlight.peekFirst().future == null || inFlight.peekFirst().future.isDone())) {
+                            PendingTile head = inFlight.removeFirst();
+                            if (head.future != null) {
+                                activeFutures--;
+                            }
+                            currentSubfileOffset = drainOneTile(head, indexBuffer,
+                                    currentSubfileOffset, multipleTilesBuffer, randomAccessFile);
+                            processedTiles = logSubfileProgress(processedTiles, amountTiles,
+                                    amountOfTilesInPercentStep, zoomIntervalIndex, dataStore);
+                        }
+
+                        // Bound in-flight non-empty tiles without letting empty tiles stall submission
+                        while (activeFutures >= maxActiveFutures) {
+                            PendingTile head = inFlight.removeFirst();
+                            if (head.future != null) {
+                                activeFutures--;
+                            }
+                            currentSubfileOffset = drainOneTile(head, indexBuffer,
+                                    currentSubfileOffset, multipleTilesBuffer, randomAccessFile);
+                            processedTiles = logSubfileProgress(processedTiles, amountTiles,
+                                    amountOfTilesInPercentStep, zoomIntervalIndex, dataStore);
+                        }
                     }
                 }
 
-                // TODO accounting for progress information
-            } // end for loop over tile columns
-        } // /end for loop over tile rows
+                while (!inFlight.isEmpty()) {
+                    PendingTile head = inFlight.removeFirst();
+                    if (head.future != null) {
+                        activeFutures--;
+                    }
+                    currentSubfileOffset = drainOneTile(head, indexBuffer,
+                            currentSubfileOffset, multipleTilesBuffer, randomAccessFile);
+                    processedTiles = logSubfileProgress(processedTiles, amountTiles,
+                            amountOfTilesInPercentStep, zoomIntervalIndex, dataStore);
+                }
+            } catch (Exception e) {
+                for (PendingTile pt : inFlight) {
+                    if (pt.future != null) {
+                        pt.future.cancel(true);
+                    }
+                }
+                if (e instanceof IOException) {
+                    throw (IOException) e;
+                }
+                throw new RuntimeException(e);
+            }
+        }
 
         // write remaining tiles
         if (multipleTilesBuffer.position() > 0) {
@@ -993,6 +1164,31 @@ public final class MapFileWriter {
 
         // return size of sub file in bytes
         return currentSubfileOffset;
+    }
+
+    private static long drainOneTile(PendingTile pending, ByteBuffer indexBuffer, long currentSubfileOffset,
+                                     ByteBuffer multipleTilesBuffer, RandomAccessFile randomAccessFile)
+            throws IOException, ExecutionException, InterruptedException {
+        byte[] tileBytes = pending.future == null ? EMPTY_TILE : pending.future.get();
+        processIndexEntry(pending.coordinate, indexBuffer, currentSubfileOffset);
+        if (tileBytes.length > 0) {
+            currentSubfileOffset += tileBytes.length;
+            writeTile(multipleTilesBuffer, tileBytes, tileBytes.length, randomAccessFile);
+        }
+        return currentSubfileOffset;
+    }
+
+    private static int logSubfileProgress(int processedTiles, int amountTiles, double amountOfTilesInPercentStep,
+                                          int zoomIntervalIndex, TileBasedDataProcessor dataStore) {
+        if (++processedTiles % amountOfTilesInPercentStep == 0) {
+            if (processedTiles == amountTiles) {
+                LOGGER.info("written 100% of sub file for zoom interval " + (zoomIntervalIndex + 1) + " (" + dataStore.getZoomIntervalConfiguration().toString(zoomIntervalIndex) + ")");
+            } else {
+                LOGGER.info("written " + Math.round(processedTiles / amountOfTilesInPercentStep / PROGRESS_PERCENT_STEP * 100)
+                        + "% of sub file for zoom interval " + (zoomIntervalIndex + 1) + " (" + dataStore.getZoomIntervalConfiguration().toString(zoomIntervalIndex) + ")");
+            }
+        }
+        return processedTiles;
     }
 
     private static void writeSubfileMetaDataToContainerHeader(ZoomIntervalConfiguration zoomIntervalConfiguration,
@@ -1010,10 +1206,10 @@ public final class MapFileWriter {
         buffer.putLong(subfileSize);
     }
 
-    private static void writeTile(ByteBuffer multipleTilesBuffer, ByteBuffer tileBuffer,
+    private static void writeTile(ByteBuffer multipleTilesBuffer, byte[] tileData, int tileLength,
                                   RandomAccessFile randomAccessFile) throws IOException {
         // add tile to tiles buffer
-        multipleTilesBuffer.put(tileBuffer.array(), 0, tileBuffer.position());
+        multipleTilesBuffer.put(tileData, 0, tileLength);
 
         // if necessary, allocate new buffer
         if (multipleTilesBuffer.remaining() < MIN_TILE_BUFFER_SIZE) {
