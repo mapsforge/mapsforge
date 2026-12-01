@@ -96,6 +96,8 @@ public class TDRelation {
         return type != null && "multipolygon".equals(type);
     }
 
+    private static final TDWay[] NO_MEMBER_WAYS = new TDWay[0];
+
     private final String houseNumber;
     private final long id;
     private final byte layer;
@@ -171,6 +173,13 @@ public class TDRelation {
      */
     public TDWay[] getMemberWays() {
         return this.memberWays;
+    }
+
+    /**
+     * @return a copy of this relation without its member ways, for keeping only its tags, name and ref
+     */
+    public TDRelation withoutMemberWays() {
+        return new TDRelation(this.id, this.layer, this.name, this.houseNumber, this.ref, this.tags, NO_MEMBER_WAYS);
     }
 
     /**
