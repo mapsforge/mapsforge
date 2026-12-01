@@ -150,6 +150,10 @@ public final class HDTileBasedDataProcessor extends BaseTileBasedDataProcessor {
             }
 
             Way way = wayReader.next();
+            // reading the nodes of a way takes an index lookup each, so read them only where they are needed
+            if (!needsImplicitWayRelationPreparation(way)) {
+                continue;
+            }
             TDWay tdWay = TDWay.fromWay(way, this, this.preferredLanguages);
             if (tdWay == null) {
                 continue;
