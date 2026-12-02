@@ -276,7 +276,7 @@ public class TDWay {
      * @return the zoom level this entity appears first
      */
     public byte getMinimumZoomLevel() {
-        return OSMTagMapping.getInstance().getZoomAppearWay(this.tags.keySet());
+        return OSMTagMapping.getInstance().getZoomAppearWay(this.tags);
     }
 
     /**
@@ -403,7 +403,7 @@ public class TDWay {
      * @return true, if the way represents a coastline
      */
     public boolean isCoastline() {
-        List<OSMTag> osmTags = OSMTagMapping.getInstance().getWayTags(this.tags.keySet());
+        List<OSMTag> osmTags = OSMTagMapping.getInstance().getWayTags(this.tags);
         for (OSMTag tag : osmTags) {
             if (tag.isCoastline()) {
                 return true;
@@ -420,7 +420,7 @@ public class TDWay {
         if (!hasTags()) {
             return false;
         }
-        List<OSMTag> osmTags = OSMTagMapping.getInstance().getWayTags(this.tags.keySet());
+        List<OSMTag> osmTags = OSMTagMapping.getInstance().getWayTags(this.tags);
         for (OSMTag tag : osmTags) {
             if (tag.isForcePolygonLine()) {
                 return true;
@@ -440,7 +440,7 @@ public class TDWay {
      * @return true, if the way represents a part element
      */
     public boolean isPartElement() {
-        List<OSMTag> osmTags = OSMTagMapping.getInstance().getWayTags(this.tags.keySet());
+        List<OSMTag> osmTags = OSMTagMapping.getInstance().getWayTags(this.tags);
         for (OSMTag tag : osmTags) {
             // May add more tags
             if (tag.isBuildingPart()) {
@@ -469,7 +469,7 @@ public class TDWay {
      * @return true, if the way represents a root element
      */
     public boolean isRootElement() {
-        List<OSMTag> osmTags = OSMTagMapping.getInstance().getWayTags(this.tags.keySet());
+        List<OSMTag> osmTags = OSMTagMapping.getInstance().getWayTags(this.tags);
         for (OSMTag tag : osmTags) {
             // May add more tags
             if (tag.isBuilding()) {

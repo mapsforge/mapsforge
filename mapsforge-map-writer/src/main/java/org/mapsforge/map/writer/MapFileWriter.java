@@ -174,7 +174,7 @@ public final class MapFileWriter {
             if (this.way.isValidClosedLine()) {
                 boolean labelPosition = this.configuration.isLabelPosition();
                 if (!labelPosition) {
-                    List<OSMTag> tags = this.configuration.getTagMapping().getWayTags(this.way.getTags().keySet());
+                    List<OSMTag> tags = this.configuration.getTagMapping().getWayTags(this.way.getTags());
                     for (int i = 0, n = tags.size(); i < n; i++) {
                         labelPosition = tags.get(i).isLabelPosition();
                         if (labelPosition)
@@ -515,13 +515,14 @@ public final class MapFileWriter {
         // write tag ids to the file
         Map<Short, Object> tags = poi.getTags();
         if (tags != null) {
-            List<Object> values = new ArrayList<>();
-            for (Map.Entry<Short, Object> tag : tags.entrySet()) {
-                poiBuffer.put(Serializer.getVariableByteUnsigned(mappedPoiTagID(tag.getKey())));
-                if (tag.getValue() != null) {
-                    values.add(tag.getValue());
+            final List<Object> values = new ArrayList<>();
+            // forEach instead of entrySet(): a HashMap keeps the created entry set view for its whole lifetime
+            tags.forEach((key, value) -> {
+                poiBuffer.put(Serializer.getVariableByteUnsigned(mappedPoiTagID(key)));
+                if (value != null) {
+                    values.add(value);
                 }
-            }
+            });
             // write optional tag values (all values are null if tag values are disabled)
             for (Object value : values) {
                 if (value instanceof Byte) {
@@ -569,13 +570,14 @@ public final class MapFileWriter {
         // write tag ids
         Map<Short, Object> tags = way.getTags();
         if (tags != null) {
-            List<Object> values = new ArrayList<>();
-            for (Map.Entry<Short, Object> tag : tags.entrySet()) {
-                wayBuffer.put(Serializer.getVariableByteUnsigned(mappedWayTagID(tag.getKey())));
-                if (tag.getValue() != null) {
-                    values.add(tag.getValue());
+            final List<Object> values = new ArrayList<>();
+            // forEach instead of entrySet(): a HashMap keeps the created entry set view for its whole lifetime
+            tags.forEach((key, value) -> {
+                wayBuffer.put(Serializer.getVariableByteUnsigned(mappedWayTagID(key)));
+                if (value != null) {
+                    values.add(value);
                 }
-            }
+            });
             // write optional tag values (all values are null if tag values are disabled)
             for (Object value : values) {
                 if (value instanceof Byte) {
