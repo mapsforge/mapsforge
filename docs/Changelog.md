@@ -2,6 +2,7 @@
 
 ## Next version
 
+- Fix RTL way names on desktop [#1832](https://github.com/mapsforge/mapsforge/pull/1832)
 - Fix map writer POI bytes [#1829](https://github.com/mapsforge/mapsforge/pull/1829) 
 - Map theme improvements
 - Minor improvements and bug fixes
