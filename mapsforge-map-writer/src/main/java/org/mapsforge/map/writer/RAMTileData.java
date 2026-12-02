@@ -26,13 +26,29 @@ import java.util.Map;
 import java.util.Set;
 
 public class RAMTileData extends TileData {
-    private final Set<TDNode> pois;
-    private final Set<TDWay> ways;
+    // The POIs and ways are collected in lists, which need much less memory than hash sets. They are
+    // returned in the iteration order of a HashSet to which they were added in the same order, as when
+    // they were stored in a HashSet, so such a set is created when they are requested.
+    private final List<TDNode> pois;
+    private final List<TDWay> ways;
 
     RAMTileData() {
         super();
-        this.pois = new HashSet<>();
-        this.ways = new HashSet<>();
+        this.pois = new ArrayList<>();
+        this.ways = new ArrayList<>();
+    }
+
+    /**
+     * @param elements the elements in the order in which they were added
+     * @return a HashSet with the elements, added one by one in the same order
+     */
+    private static <T> Set<T> toHashSet(List<T> elements) {
+        // don't use new HashSet<>(elements): the initial capacity would differ and so could the iteration order
+        Set<T> set = new HashSet<>();
+        for (T element : elements) {
+            set.add(element);
+        }
+        return set;
     }
 
     @Override
@@ -48,7 +64,7 @@ public class RAMTileData extends TileData {
     @Override
     public final Map<Byte, List<TDNode>> poisByZoomlevel(byte minValidZoomlevel, byte maxValidZoomlevel) {
         HashMap<Byte, List<TDNode>> poisByZoomlevel = new HashMap<>();
-        for (TDNode poi : this.pois) {
+        for (TDNode poi : toHashSet(this.pois)) {
             byte zoomlevel = poi.getZoomAppear();
             if (zoomlevel > maxValidZoomlevel) {
                 continue;
@@ -70,7 +86,7 @@ public class RAMTileData extends TileData {
     @Override
     public final Map<Byte, List<TDWay>> waysByZoomlevel(byte minValidZoomlevel, byte maxValidZoomlevel) {
         HashMap<Byte, List<TDWay>> waysByZoomlevel = new HashMap<>();
-        for (TDWay way : this.ways) {
+        for (TDWay way : toHashSet(this.ways)) {
             byte zoomlevel = way.getMinimumZoomLevel();
             if (zoomlevel > maxValidZoomlevel) {
                 continue;
