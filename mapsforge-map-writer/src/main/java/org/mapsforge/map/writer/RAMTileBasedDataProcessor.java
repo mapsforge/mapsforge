@@ -18,6 +18,7 @@
 package org.mapsforge.map.writer;
 
 import org.mapsforge.core.model.BoundingBox;
+import org.mapsforge.core.util.LatLongUtils;
 import org.mapsforge.map.writer.model.MapWriterConfiguration;
 import org.mapsforge.map.writer.model.TDNode;
 import org.mapsforge.map.writer.model.TDRelation;
@@ -37,6 +38,7 @@ import java.util.List;
 import java.util.Set;
 
 import gnu.trove.list.array.TLongArrayList;
+import gnu.trove.map.hash.TLongLongHashMap;
 import gnu.trove.map.hash.TLongObjectHashMap;
 import gnu.trove.procedure.TLongProcedure;
 import gnu.trove.set.hash.TLongHashSet;
@@ -56,16 +58,18 @@ public final class RAMTileBasedDataProcessor extends BaseTileBasedDataProcessor 
         return new RAMTileBasedDataProcessor(configuration);
     }
 
+    private static final long NO_NODE_COORD = Long.MIN_VALUE;
+
     final TLongObjectHashMap<TDWay> ways;
     private final TLongObjectHashMap<TDRelation> multipolygons;
 
-    private final TLongObjectHashMap<TDNode> nodes;
+    private TLongLongHashMap nodeCoords;
 
     private final RAMTileData[][][] tileData;
 
     private RAMTileBasedDataProcessor(MapWriterConfiguration configuration) {
         super(configuration);
-        this.nodes = new TLongObjectHashMap<>();
+        this.nodeCoords = new TLongLongHashMap(10, 0.75f, NO_NODE_COORD, NO_NODE_COORD);
         this.ways = new TLongObjectHashMap<>();
         this.multipolygons = new TLongObjectHashMap<>();
         this.tileData = new RAMTileData[this.zoomIntervalConfiguration.getNumberOfZoomIntervals()][][];
@@ -76,12 +80,19 @@ public final class RAMTileBasedDataProcessor extends BaseTileBasedDataProcessor 
         }
     }
 
+    private static long packCoordinates(int latitude, int longitude) {
+        return (((long) latitude) << 32) | (longitude & 0xFFFFFFFFL);
+    }
+
     @Override
     public void addNode(Node node) {
         super.addNode(node);
-        TDNode tdNode = TDNode.fromNode(node, this.preferredLanguages);
-        this.nodes.put(tdNode.getId(), tdNode);
-        addPOI(tdNode);
+        int lat = LatLongUtils.degreesToMicrodegrees(node.getLatitude());
+        int lon = LatLongUtils.degreesToMicrodegrees(node.getLongitude());
+        this.nodeCoords.put(node.getId(), packCoordinates(lat, lon));
+        if (node.getTags() != null && !node.getTags().isEmpty()) {
+            addPOI(TDNode.fromNode(node, this.preferredLanguages));
+        }
     }
 
     @Override
@@ -113,6 +124,9 @@ public final class RAMTileBasedDataProcessor extends BaseTileBasedDataProcessor 
 
     @Override
     public void complete() {
+        // Release node coordinate table once all ways have been resolved.
+        this.nodeCoords = null;
+
         handleImplicitWayRelations();
 
         // Polygonize multipolygon
@@ -170,7 +184,16 @@ public final class RAMTileBasedDataProcessor extends BaseTileBasedDataProcessor 
 
     @Override
     public TDNode getNode(long id) {
-        return this.nodes.get(id);
+        if (this.nodeCoords == null) {
+            return null;
+        }
+        long packed = this.nodeCoords.get(id);
+        if (packed == NO_NODE_COORD) {
+            return null;
+        }
+        int lat = (int) (packed >> 32);
+        int lon = (int) packed;
+        return new TDNode(id, lat, lon, (short) 0, (byte) 0, null, null, Collections.emptyMap());
     }
 
     @Override
