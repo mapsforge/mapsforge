@@ -300,7 +300,9 @@ public final class HDTileBasedDataProcessor extends BaseTileBasedDataProcessor {
             associatedRelations = new ArrayList<>();
             this.additionalRelationTags.put(way.getId(), associatedRelations);
         }
-        associatedRelations.add(relation);
+        // Only the relation's tags, name and ref are merged into the way later. Its member ways were
+        // read from disk for this relation alone, so do not keep them alive for the rest of the run.
+        associatedRelations.add(relation.withoutMemberWays());
     }
 
     @Override
