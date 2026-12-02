@@ -685,6 +685,25 @@ abstract class BaseTileBasedDataProcessor implements TileBasedDataProcessor, Nod
     }
 
     /**
+     * Tells whether {@link #prepareImplicitWayRelations(TDWay)} needs to see a way: with tag values every way, and
+     * otherwise only coastlines, which are told by their tags alone.
+     *
+     * @param way the way
+     * @return true if the way needs to be prepared
+     */
+    protected boolean needsImplicitWayRelationPreparation(Way way) {
+        if (this.tagValues) {
+            return true;
+        }
+        for (OSMTag tag : OSMTagMapping.getInstance().getWayTags(OSMUtils.extractKnownWayTags(way).keySet())) {
+            if (tag.isCoastline()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Prepare relations which aren't written as relation and only exist as geo-inheritance.
      * Root and part elements will be assigned to a tile (not to be confused with later tile processing).
      * This facilitates to find matching parts and accelerates the process.
