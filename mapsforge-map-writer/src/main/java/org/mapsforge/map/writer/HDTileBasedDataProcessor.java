@@ -37,6 +37,8 @@ import org.openstreetmap.osmosis.core.store.SingleClassObjectSerializationFactor
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 
@@ -61,6 +63,13 @@ public final class HDTileBasedDataProcessor extends BaseTileBasedDataProcessor {
         return new HDTileBasedDataProcessor(configuration);
     }
 
+    /**
+     * Tiles are requested row by row, so a way that crosses tile borders is requested again for the neighboring tiles,
+     * also in the next row. Reading a way from the stores takes an index lookup for each of its nodes, so the most
+     * recently read ways are kept, up to about this many bytes of heap.
+     */
+    private static final int WAY_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+
     final TLongObjectMap<List<TDRelation>> additionalRelationTags;
     final TLongObjectMap<TDWay> virtualWays;
     private final IndexedObjectStore<Node> indexedNodeStore;
@@ -73,6 +82,10 @@ public final class HDTileBasedDataProcessor extends BaseTileBasedDataProcessor {
     private IndexedObjectStoreReader<Way> wayIndexReader;
 
     private final SimpleObjectStore<Way> wayStore;
+
+    // prepared ways by id, least recently used first
+    private final LinkedHashMap<Long, CachedWay> wayCache = new LinkedHashMap<>(16, 0.75f, true);
+    private long wayCacheBytes;
 
     private HDTileBasedDataProcessor(MapWriterConfiguration configuration) {
         super(configuration);
@@ -330,6 +343,14 @@ public final class HDTileBasedDataProcessor extends BaseTileBasedDataProcessor {
         while (it.hasNext()) {
             TDWay way = null;
             long id = it.next();
+
+            CachedWay cachedWay = this.wayCache.get(id);
+            if (cachedWay != null) {
+                td.addWay(cachedWay.toWay());
+                continue;
+            }
+
+            boolean virtual = false;
             try {
                 way = TDWay.fromWay(this.wayIndexReader.get(id), this, this.preferredLanguages);
                 td.addWay(way);
@@ -337,6 +358,7 @@ public final class HDTileBasedDataProcessor extends BaseTileBasedDataProcessor {
                 // is it a virtual way?
                 way = this.virtualWays.get(id);
                 if (way != null) {
+                    virtual = true;
                     td.addWay(way);
                 } else {
                     LOGGER.finer("referenced way non-existing" + id);
@@ -357,10 +379,82 @@ public final class HDTileBasedDataProcessor extends BaseTileBasedDataProcessor {
                         way.mergeRelationInformation(tileDataRelation);
                     }
                 }
+
+                // virtual ways are in memory already
+                if (!virtual) {
+                    cacheWay(new CachedWay(way));
+                }
             }
         }
 
         return td;
+    }
+
+    private void cacheWay(CachedWay way) {
+        if (way.getSize() > WAY_CACHE_MAX_BYTES) {
+            return;
+        }
+        this.wayCache.put(way.getId(), way);
+        this.wayCacheBytes += way.getSize();
+        Iterator<CachedWay> eldest = this.wayCache.values().iterator();
+        while (this.wayCacheBytes > WAY_CACHE_MAX_BYTES) {
+            this.wayCacheBytes -= eldest.next().getSize();
+            eldest.remove();
+        }
+    }
+
+    /**
+     * A prepared way in the way cache. Writing a way uses only the ids and coordinates of its nodes, so the nodes are
+     * kept as two longs each instead of as {@link TDNode} objects.
+     */
+    private static final class CachedWay {
+        // the way data, without nodes
+        private final TDWay way;
+        // for each node, its id and its packed coordinates
+        private final long[] nodes;
+
+        CachedWay(TDWay way) {
+            this.way = new TDWay(way.getId(), way.getLayer(), way.getName(), way.getHouseNumber(), way.getRef(),
+                    way.getTags(), way.getShape(), null);
+            TDNode[] wayNodes = way.getWayNodes();
+            this.nodes = new long[2 * wayNodes.length];
+            for (int i = 0; i < wayNodes.length; i++) {
+                this.nodes[2 * i] = wayNodes[i].getId();
+                this.nodes[2 * i + 1] = ((long) wayNodes[i].getLatitude() << 32)
+                        | (wayNodes[i].getLongitude() & 0xFFFFFFFFL);
+            }
+        }
+
+        long getId() {
+            return this.way.getId();
+        }
+
+        int getNodeCount() {
+            return this.nodes.length / 2;
+        }
+
+        /**
+         * @return the estimated heap size in bytes: the two longs per node, plus about 256 bytes for the way itself,
+         *         its tags and its cache entry
+         */
+        long getSize() {
+            return 8L * this.nodes.length + 256;
+        }
+
+        /**
+         * Returns a new way with the cached data. Writing a tile may mark the way it got as invalid for that tile only,
+         * so each tile gets its own way.
+         */
+        TDWay toWay() {
+            TDNode[] wayNodes = new TDNode[getNodeCount()];
+            for (int i = 0; i < wayNodes.length; i++) {
+                long coordinates = this.nodes[2 * i + 1];
+                wayNodes[i] = new TDNode(this.nodes[2 * i], (int) (coordinates >> 32), (int) coordinates, (short) 0,
+                        (byte) 0, null, null, Collections.emptyMap());
+            }
+            return new TDWay(this.way.getId(), this.way.getLayer(), this.way.getName(), this.way.getHouseNumber(),
+                    this.way.getRef(), this.way.getTags(), this.way.getShape(), wayNodes);
+        }
     }
 
     private List<TDWay> getInnerWaysOfMultipolygon(long[] innerWayIDs) {
