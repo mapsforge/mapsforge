@@ -19,10 +19,32 @@ package org.mapsforge.map.writer.model;
  */
 public interface NodeResolver {
     /**
+     * Returned by {@link #getNodeCoordinates(long)} for an unknown node. As packed coordinates it would be a latitude
+     * of about -2147 degrees.
+     */
+    long NO_COORDINATES = Long.MIN_VALUE;
+
+    /**
      * Resolves the node entity with the given id.
      *
      * @param id the id of the node entity
      * @return a node entity if existent, null otherwise
      */
     TDNode getNode(long id);
+
+    /**
+     * Resolves the coordinates of the node with the given id. Ways keep only the coordinates of their nodes, so
+     * resolvers that have them should override this to avoid creating a {@link TDNode}.
+     *
+     * @param id the id of the node entity
+     * @return the coordinates of the node packed with {@link TDWay#packCoordinates(int, int)} if existent,
+     * {@link #NO_COORDINATES} otherwise
+     */
+    default long getNodeCoordinates(long id) {
+        TDNode node = getNode(id);
+        if (node == null) {
+            return NO_COORDINATES;
+        }
+        return TDWay.packCoordinates(node.getLatitude(), node.getLongitude());
+    }
 }
