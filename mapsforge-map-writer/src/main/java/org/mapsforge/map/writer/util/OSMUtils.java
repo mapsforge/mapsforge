@@ -20,6 +20,7 @@ package org.mapsforge.map.writer.util;
 import org.mapsforge.map.writer.OSMTagMapping;
 import org.mapsforge.map.writer.model.OSMTag;
 import org.mapsforge.map.writer.model.SpecialTagExtractionResult;
+import org.mapsforge.map.writer.model.TagMap;
 import org.openstreetmap.osmosis.core.domain.v0_6.Entity;
 import org.openstreetmap.osmosis.core.domain.v0_6.Tag;
 import org.openstreetmap.osmosis.core.domain.v0_6.Way;
@@ -57,14 +58,14 @@ public final class OSMUtils {
      * @return the ids of the identified tags
      */
     public static Map<Short, Object> extractKnownPOITags(Entity entity) {
-        Map<Short, Object> tagMap = new HashMap<>();
+        TagMap tagMap = new TagMap();
         OSMTagMapping mapping = OSMTagMapping.getInstance();
         if (entity.getTags() != null) {
             for (Tag tag : entity.getTags()) {
                 OSMTag poiTag = mapping.getPoiTag(tag.getKey(), tag.getValue());
                 if (poiTag != null) {
                     String wildcard = poiTag.getValue();
-                    tagMap.put(poiTag.getId(), getObjectFromWildcardAndValue(wildcard, tag.getValue()));
+                    tagMap.putTag(poiTag.getId(), getObjectFromWildcardAndValue(wildcard, tag.getValue()));
                 }
             }
         }
@@ -78,14 +79,14 @@ public final class OSMUtils {
      * @return the ids of the identified tags
      */
     public static Map<Short, Object> extractKnownWayTags(Entity entity) {
-        Map<Short, Object> tagMap = new HashMap<>();
+        TagMap tagMap = new TagMap();
         OSMTagMapping mapping = OSMTagMapping.getInstance();
         if (entity.getTags() != null) {
             for (Tag tag : entity.getTags()) {
                 OSMTag wayTag = mapping.getWayTag(tag.getKey(), tag.getValue());
                 if (wayTag != null) {
                     String wildcard = wayTag.getValue();
-                    tagMap.put(wayTag.getId(), getObjectFromWildcardAndValue(wildcard, tag.getValue()));
+                    tagMap.putTag(wayTag.getId(), getObjectFromWildcardAndValue(wildcard, tag.getValue()));
                 }
             }
         }
