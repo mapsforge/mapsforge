@@ -1,5 +1,5 @@
 plugins {
-    id 'com.android.application' version '9.1.1' apply false
+    id 'com.android.application' version '9.4.1' apply false
 }
 
 allprojects {
@@ -33,7 +33,7 @@ subprojects {
         targetCompatibility = JavaVersion.VERSION_1_8
         options.encoding = 'UTF-8'
         if (JavaVersion.current().isJava9Compatible()) {
-            if (!project.properties.containsKey('android')) {
+            if (!project.hasProperty('android')) {
                 options.compilerArgs.addAll(['--release', '8'])
             }
         }
