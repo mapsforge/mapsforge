@@ -2,7 +2,7 @@
 
 ## Next version
 
-- Map writer improvements [#1834](https://github.com/mapsforge/mapsforge/pull/1834) [#1835](https://github.com/mapsforge/mapsforge/pull/1835) [#1836](https://github.com/mapsforge/mapsforge/pull/1836) [#1837](https://github.com/mapsforge/mapsforge/pull/1837) [#1838](https://github.com/mapsforge/mapsforge/pull/1838)
+- Map writer improvements [#1833](https://github.com/mapsforge/mapsforge/discussions/1833)
 - Fix map writer POI bytes [#1829](https://github.com/mapsforge/mapsforge/pull/1829)
 - Fix RTL way names on desktop [#1832](https://github.com/mapsforge/mapsforge/pull/1832)
 - Map theme improvements
