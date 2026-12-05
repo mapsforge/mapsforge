@@ -118,26 +118,12 @@ abstract class BaseTileBasedDataProcessor implements TileBasedDataProcessor, Nod
                         LOGGER.fine("constructed outer polygon in relation has no known tags: " + relation.getId());
                         continue;
                     }
-                    // merge way nodes from outer way segments
-                    List<TDNode> waynodeList = new ArrayList<>();
-                    for (TDWay outerSegment : outerPolygon) {
-                        if (outerSegment.isReversedInRelation()) {
-                            for (int i = outerSegment.getWayNodes().length - 1; i >= 0; i--) {
-                                waynodeList.add(outerSegment.getWayNodes()[i]);
-                            }
-                        } else {
-                            for (TDNode tdNode : outerSegment.getWayNodes()) {
-                                waynodeList.add(tdNode);
-                            }
-                        }
-                    }
-                    TDNode[] waynodes = waynodeList.toArray(new TDNode[waynodeList.size()]);
-
                     // create new virtual way which represents the outer way
+                    // with the way nodes of the outer way segments
                     // use maxWayID counter to create unique id
-                    outerWay = new TDWay(++BaseTileBasedDataProcessor.this.maxWayID, relation.getLayer(),
-                            relation.getName(), relation.getHouseNumber(), relation.getRef(), relation.getTags(),
-                            shape, waynodes);
+                    outerWay = mergeSegments(outerPolygon, ++BaseTileBasedDataProcessor.this.maxWayID,
+                            relation.getLayer(), relation.getName(), relation.getHouseNumber(), relation.getRef(),
+                            relation.getTags(), shape);
 
                     // add the newly created way to matching tiles
                     addWayToTiles(outerWay, BaseTileBasedDataProcessor.this.bboxEnlargement);
@@ -220,22 +206,9 @@ abstract class BaseTileBasedDataProcessor implements TileBasedDataProcessor, Nod
                             }
                         }
                     } else {
-                        List<TDNode> waynodeList = new ArrayList<>();
-                        for (TDWay innerSegment : innerSegments) {
-                            if (innerSegment.isReversedInRelation()) {
-                                for (int i = innerSegment.getWayNodes().length - 1; i >= 0; i--) {
-                                    waynodeList.add(innerSegment.getWayNodes()[i]);
-                                }
-                            } else {
-                                for (TDNode tdNode : innerSegment.getWayNodes()) {
-                                    waynodeList.add(tdNode);
-                                }
-                            }
-                        }
-                        TDNode[] waynodes = waynodeList.toArray(new TDNode[waynodeList.size()]);
                         // TODO which layer?
-                        innerWay = new TDWay(++BaseTileBasedDataProcessor.this.maxWayID, (byte) 0, null, null, null,
-                                waynodes);
+                        innerWay = mergeSegments(innerSegments, ++BaseTileBasedDataProcessor.this.maxWayID, (byte) 0,
+                                null, null, null, null, TDWay.LINE);
                         handleVirtualInnerWay(innerWay);
                         // does not need to be added to corresponding tiles
                         // virtual inner ways do not have any tags, they are holes in the outer polygon
@@ -244,6 +217,26 @@ abstract class BaseTileBasedDataProcessor implements TileBasedDataProcessor, Nod
                 }
             }
         }
+    }
+
+    /**
+     * Creates a way with the way nodes of the given segments of a polygon, each in the direction given by its
+     * reversedInRelation flag.
+     */
+    private static TDWay mergeSegments(Collection<TDWay> segments, long id, byte layer, String name,
+                                       String houseNumber, String ref, Map<Short, Object> tags, byte shape) {
+        int wayNodeCount = 0;
+        for (TDWay segment : segments) {
+            wayNodeCount += segment.getWayNodeCount();
+        }
+        long[] wayNodeIds = new long[wayNodeCount];
+        long[] wayNodeCoordinates = new long[wayNodeCount];
+        int offset = 0;
+        for (TDWay segment : segments) {
+            segment.copyWayNodes(wayNodeIds, wayNodeCoordinates, offset, segment.isReversedInRelation());
+            offset += segment.getWayNodeCount();
+        }
+        return new TDWay(id, layer, name, houseNumber, ref, tags, shape, wayNodeIds, wayNodeCoordinates);
     }
 
     protected class WayHandler implements TObjectProcedure<TDWay> {
@@ -606,11 +599,11 @@ abstract class BaseTileBasedDataProcessor implements TileBasedDataProcessor, Nod
                     TDWay pElem = pElems.get(i);
 
                     // Exclude most elements with bounding box
-                    if (pElem.getWayNodes().length < 3) {
+                    if (pElem.getWayNodeCount() < 3) {
                         continue;
                     }
-                    if (!rBox.contains(LatLongUtils.microdegreesToDegrees(pElem.getWayNodes()[0].getLatitude()),
-                            LatLongUtils.microdegreesToDegrees(pElem.getWayNodes()[0].getLongitude()))) {
+                    if (!rBox.contains(LatLongUtils.microdegreesToDegrees(pElem.getWayNodeLatitude(0)),
+                            LatLongUtils.microdegreesToDegrees(pElem.getWayNodeLongitude(0)))) {
                         continue;
                     }
 

@@ -58,8 +58,6 @@ public final class RAMTileBasedDataProcessor extends BaseTileBasedDataProcessor 
         return new RAMTileBasedDataProcessor(configuration);
     }
 
-    private static final long NO_NODE_COORD = Long.MIN_VALUE;
-
     final TLongObjectHashMap<TDWay> ways;
     private final TLongObjectHashMap<TDRelation> multipolygons;
 
@@ -69,7 +67,7 @@ public final class RAMTileBasedDataProcessor extends BaseTileBasedDataProcessor 
 
     private RAMTileBasedDataProcessor(MapWriterConfiguration configuration) {
         super(configuration);
-        this.nodeCoords = new TLongLongHashMap(10, 0.75f, NO_NODE_COORD, NO_NODE_COORD);
+        this.nodeCoords = new TLongLongHashMap(10, 0.75f, NO_COORDINATES, NO_COORDINATES);
         this.ways = new TLongObjectHashMap<>();
         this.multipolygons = new TLongObjectHashMap<>();
         this.tileData = new RAMTileData[this.zoomIntervalConfiguration.getNumberOfZoomIntervals()][][];
@@ -80,16 +78,12 @@ public final class RAMTileBasedDataProcessor extends BaseTileBasedDataProcessor 
         }
     }
 
-    private static long packCoordinates(int latitude, int longitude) {
-        return (((long) latitude) << 32) | (longitude & 0xFFFFFFFFL);
-    }
-
     @Override
     public void addNode(Node node) {
         super.addNode(node);
         int lat = LatLongUtils.degreesToMicrodegrees(node.getLatitude());
         int lon = LatLongUtils.degreesToMicrodegrees(node.getLongitude());
-        this.nodeCoords.put(node.getId(), packCoordinates(lat, lon));
+        this.nodeCoords.put(node.getId(), TDWay.packCoordinates(lat, lon));
         if (node.getTags() != null && !node.getTags().isEmpty()) {
             addPOI(TDNode.fromNode(node, this.preferredLanguages));
         }
@@ -184,16 +178,20 @@ public final class RAMTileBasedDataProcessor extends BaseTileBasedDataProcessor 
 
     @Override
     public TDNode getNode(long id) {
+        long packed = getNodeCoordinates(id);
+        if (packed == NO_COORDINATES) {
+            return null;
+        }
+        return new TDNode(id, TDWay.unpackLatitude(packed), TDWay.unpackLongitude(packed), (short) 0, (byte) 0, null,
+                null, Collections.emptyMap());
+    }
+
+    @Override
+    public long getNodeCoordinates(long id) {
         if (this.nodeCoords == null) {
-            return null;
+            return NO_COORDINATES;
         }
-        long packed = this.nodeCoords.get(id);
-        if (packed == NO_NODE_COORD) {
-            return null;
-        }
-        int lat = (int) (packed >> 32);
-        int lon = (int) packed;
-        return new TDNode(id, lat, lon, (short) 0, (byte) 0, null, null, Collections.emptyMap());
+        return this.nodeCoords.get(id);
     }
 
     @Override

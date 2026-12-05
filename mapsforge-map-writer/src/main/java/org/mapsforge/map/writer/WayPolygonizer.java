@@ -17,7 +17,6 @@ package org.mapsforge.map.writer;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Polygon;
-import org.mapsforge.map.writer.model.TDNode;
 import org.mapsforge.map.writer.model.TDWay;
 import org.mapsforge.map.writer.util.JTSUtils;
 
@@ -40,22 +39,27 @@ class WayPolygonizer {
 
     private static final int MIN_NODES_POLYGON = 4;
 
+    private static long firstWayNodeId(TDWay way) {
+        return way.getWayNodeId(0);
+    }
+
+    private static long lastWayNodeId(TDWay way) {
+        return way.getWayNodeId(way.getWayNodeCount() - 1);
+    }
+
     private static boolean isClosedPolygon(Deque<TDWay> currentPolygonSegments) {
         TDWay c1Start = currentPolygonSegments.getFirst();
         TDWay c1End = currentPolygonSegments.getLast();
 
-        long startFirst = c1Start.isReversedInRelation() ? c1Start.getWayNodes()[c1Start.getWayNodes().length - 1]
-                .getId() : c1Start.getWayNodes()[0].getId();
+        long startFirst = c1Start.isReversedInRelation() ? lastWayNodeId(c1Start) : firstWayNodeId(c1Start);
 
-        long endLast = c1End.isReversedInRelation() ? c1End.getWayNodes()[0].getId() : c1End.getWayNodes()[c1End
-                .getWayNodes().length - 1].getId();
+        long endLast = c1End.isReversedInRelation() ? firstWayNodeId(c1End) : lastWayNodeId(c1End);
 
         return startFirst == endLast;
     }
 
     private static boolean isClosedPolygon(TDWay way) {
-        TDNode[] waynodes = way.getWayNodes();
-        return waynodes[0].getId() == waynodes[waynodes.length - 1].getId();
+        return firstWayNodeId(way) == lastWayNodeId(way);
     }
 
     private static Coordinate[] toCoordinates(Collection<TDWay> linestrings) {
@@ -121,7 +125,7 @@ class WayPolygonizer {
 
             // first extract all way that are closed polygons in their own right
             if (isClosedPolygon(tdWay)) {
-                if (tdWay.getWayNodes().length < MIN_NODES_POLYGON) {
+                if (tdWay.getWayNodeCount() < MIN_NODES_POLYGON) {
                     this.illegal.add(tdWay);
                 } else {
                     Deque<TDWay> cluster = new ArrayDeque<>();
@@ -169,14 +173,12 @@ class WayPolygonizer {
                 // last way in current polygon
                 TDWay c1End = currentPolygonSegments.getLast();
 
-                long startFirst = c1Start.isReversedInRelation() ? c1Start.getWayNodes()[c1Start.getWayNodes().length - 1]
-                        .getId() : c1Start.getWayNodes()[0].getId();
+                long startFirst = c1Start.isReversedInRelation() ? lastWayNodeId(c1Start) : firstWayNodeId(c1Start);
 
-                long endLast = c1End.isReversedInRelation() ? c1End.getWayNodes()[0].getId()
-                        : c1End.getWayNodes()[c1End.getWayNodes().length - 1].getId();
+                long endLast = c1End.isReversedInRelation() ? firstWayNodeId(c1End) : lastWayNodeId(c1End);
 
-                long currentFirst = current.getWayNodes()[0].getId();
-                long currentLast = current.getWayNodes()[current.getWayNodes().length - 1].getId();
+                long currentFirst = firstWayNodeId(current);
+                long currentLast = lastWayNodeId(current);
 
                 // current way end connects to the start of the current polygon (correct direction)
                 if (startFirst == currentLast) {

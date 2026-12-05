@@ -405,32 +405,27 @@ public final class HDTileBasedDataProcessor extends BaseTileBasedDataProcessor {
 
     /**
      * A prepared way in the way cache. Writing a way uses only the ids and coordinates of its nodes, so the nodes are
-     * kept as two longs each instead of as {@link TDNode} objects.
+     * kept as two longs each.
      */
     private static final class CachedWay {
+        private static final long[] NO_NODES = new long[0];
+
         // the way data, without nodes
         private final TDWay way;
-        // for each node, its id and its packed coordinates
-        private final long[] nodes;
+        // the ids and the packed coordinates of the nodes, shared by the ways created by toWay()
+        private final long[] nodeIds;
+        private final long[] nodeCoordinates;
 
         CachedWay(TDWay way) {
+            this.nodeIds = new long[way.getWayNodeCount()];
+            this.nodeCoordinates = new long[this.nodeIds.length];
+            way.copyWayNodes(this.nodeIds, this.nodeCoordinates, 0, false);
             this.way = new TDWay(way.getId(), way.getLayer(), way.getName(), way.getHouseNumber(), way.getRef(),
-                    way.getTags(), way.getShape(), null);
-            TDNode[] wayNodes = way.getWayNodes();
-            this.nodes = new long[2 * wayNodes.length];
-            for (int i = 0; i < wayNodes.length; i++) {
-                this.nodes[2 * i] = wayNodes[i].getId();
-                this.nodes[2 * i + 1] = ((long) wayNodes[i].getLatitude() << 32)
-                        | (wayNodes[i].getLongitude() & 0xFFFFFFFFL);
-            }
+                    way.getTags(), way.getShape(), NO_NODES, NO_NODES);
         }
 
         long getId() {
             return this.way.getId();
-        }
-
-        int getNodeCount() {
-            return this.nodes.length / 2;
         }
 
         /**
@@ -438,7 +433,7 @@ public final class HDTileBasedDataProcessor extends BaseTileBasedDataProcessor {
          *         its tags and its cache entry
          */
         long getSize() {
-            return 8L * this.nodes.length + 256;
+            return 16L * this.nodeIds.length + 256;
         }
 
         /**
@@ -446,14 +441,8 @@ public final class HDTileBasedDataProcessor extends BaseTileBasedDataProcessor {
          * so each tile gets its own way.
          */
         TDWay toWay() {
-            TDNode[] wayNodes = new TDNode[getNodeCount()];
-            for (int i = 0; i < wayNodes.length; i++) {
-                long coordinates = this.nodes[2 * i + 1];
-                wayNodes[i] = new TDNode(this.nodes[2 * i], (int) (coordinates >> 32), (int) coordinates, (short) 0,
-                        (byte) 0, null, null, Collections.emptyMap());
-            }
             return new TDWay(this.way.getId(), this.way.getLayer(), this.way.getName(), this.way.getHouseNumber(),
-                    this.way.getRef(), this.way.getTags(), this.way.getShape(), wayNodes);
+                    this.way.getRef(), this.way.getTags(), this.way.getShape(), this.nodeIds, this.nodeCoordinates);
         }
     }
 
