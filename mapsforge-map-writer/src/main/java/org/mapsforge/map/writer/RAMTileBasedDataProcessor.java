@@ -38,7 +38,6 @@ import java.util.List;
 import java.util.Set;
 
 import gnu.trove.list.array.TLongArrayList;
-import gnu.trove.map.hash.TLongLongHashMap;
 import gnu.trove.map.hash.TLongObjectHashMap;
 import gnu.trove.procedure.TLongProcedure;
 import gnu.trove.set.hash.TLongHashSet;
@@ -61,13 +60,13 @@ public final class RAMTileBasedDataProcessor extends BaseTileBasedDataProcessor 
     final TLongObjectHashMap<TDWay> ways;
     private final TLongObjectHashMap<TDRelation> multipolygons;
 
-    private TLongLongHashMap nodeCoords;
+    private NodeCoordinateStore nodeCoords;
 
     private final RAMTileData[][][] tileData;
 
     private RAMTileBasedDataProcessor(MapWriterConfiguration configuration) {
         super(configuration);
-        this.nodeCoords = new TLongLongHashMap(10, 0.75f, NO_COORDINATES, NO_COORDINATES);
+        this.nodeCoords = new NodeCoordinateStore(NO_COORDINATES);
         this.ways = new TLongObjectHashMap<>();
         this.multipolygons = new TLongObjectHashMap<>();
         this.tileData = new RAMTileData[this.zoomIntervalConfiguration.getNumberOfZoomIntervals()][][];
@@ -119,6 +118,7 @@ public final class RAMTileBasedDataProcessor extends BaseTileBasedDataProcessor 
     @Override
     public void complete() {
         // Release node coordinate table once all ways have been resolved.
+        LOGGER.info("node coordinates: " + this.nodeCoords.statistics());
         this.nodeCoords = null;
 
         handleImplicitWayRelations();
