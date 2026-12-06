@@ -12,7 +12,7 @@ dependencies {
 
 android {
     namespace = 'org.mapsforge.samples.android'
-    compileSdkVersion "android-${androidCompileSdk()}"
+    compileSdkVersion "android-${rootProject.androidCompileSdk()}"
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
@@ -20,10 +20,10 @@ android {
     }
 
     defaultConfig {
-        versionCode project.versionCode()
-        versionName project.versionName()
-        minSdkVersion androidMinSdk()
-        targetSdkVersion androidTargetSdk()
+        versionCode rootProject.versionCode()
+        versionName rootProject.versionName()
+        minSdkVersion rootProject.androidMinSdk()
+        targetSdkVersion rootProject.androidTargetSdk()
         testApplicationId "org.mapsforge.samples.android.test"
         testInstrumentationRunner "android.test.InstrumentationTestRunner"
     }
