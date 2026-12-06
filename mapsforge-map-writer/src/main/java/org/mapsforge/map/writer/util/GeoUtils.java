@@ -34,7 +34,6 @@ import org.mapsforge.core.model.BoundingBox;
 import org.mapsforge.core.model.LatLong;
 import org.mapsforge.core.util.LatLongUtils;
 import org.mapsforge.core.util.MercatorProjection;
-import org.mapsforge.map.writer.model.TDNode;
 import org.mapsforge.map.writer.model.TDWay;
 import org.mapsforge.map.writer.model.TileCoordinate;
 import org.mapsforge.map.writer.model.WayDataBlock;
@@ -191,24 +190,24 @@ public final class GeoUtils {
      * @return the boundary of way
      */
     public static BoundingBox mapWayToBoundingBox(TDWay way) {
-        TDNode[] wayNodes = way.getWayNodes();
-        if (wayNodes.length < 3) {
+        int wayNodeCount = way.getWayNodeCount();
+        if (wayNodeCount < 3) {
             return null;
         }
         try {
-            double lat = LatLongUtils.microdegreesToDegrees(wayNodes[0].getLatitude());
-            double lon = LatLongUtils.microdegreesToDegrees(wayNodes[0].getLongitude());
+            double lat = LatLongUtils.microdegreesToDegrees(way.getWayNodeLatitude(0));
+            double lon = LatLongUtils.microdegreesToDegrees(way.getWayNodeLongitude(0));
             BoundingBox bb = new BoundingBox(lat, lon, lat, lon);
-            for (int i = 1; i < wayNodes.length; i++) {
+            for (int i = 1; i < wayNodeCount; i++) {
                 bb = bb.extendCoordinates(
-                        LatLongUtils.microdegreesToDegrees(wayNodes[i].getLatitude()),
-                        LatLongUtils.microdegreesToDegrees(wayNodes[i].getLongitude()));
+                        LatLongUtils.microdegreesToDegrees(way.getWayNodeLatitude(i)),
+                        LatLongUtils.microdegreesToDegrees(way.getWayNodeLongitude(i)));
             }
             return bb;
         } catch (IllegalArgumentException ex) {
             LOGGER.warning("wrong coordinates on way: " + way
-                    + "\nLat: " + LatLongUtils.microdegreesToDegrees(wayNodes[0].getLatitude())
-                    + " Lon: " + LatLongUtils.microdegreesToDegrees(wayNodes[0].getLongitude()));
+                    + "\nLat: " + LatLongUtils.microdegreesToDegrees(way.getWayNodeLatitude(0))
+                    + " Lon: " + LatLongUtils.microdegreesToDegrees(way.getWayNodeLongitude(0)));
         }
         return null;
     }
@@ -218,13 +217,13 @@ public final class GeoUtils {
      * @return way as a polygon
      */
     public static Polygon mapWayToPolygon(TDWay way) {
-        TDNode[] wayNodes = way.getWayNodes();
-        if (wayNodes.length < 3) {
+        int wayNodeCount = way.getWayNodeCount();
+        if (wayNodeCount < 3) {
             return null;
         }
-        Coordinate[] wayCoords = new Coordinate[wayNodes.length + 1];
+        Coordinate[] wayCoords = new Coordinate[wayNodeCount + 1];
         for (int i = 0; i < wayCoords.length - 1; i++) {
-            wayCoords[i] = new Coordinate(wayNodes[i].getLatitude(), wayNodes[i].getLongitude());
+            wayCoords[i] = new Coordinate(way.getWayNodeLatitude(i), way.getWayNodeLongitude(i));
         }
         wayCoords[wayCoords.length - 1] = wayCoords[0];
         Polygon polygon = GEOMETRY_FACTORY.createPolygon(GEOMETRY_FACTORY.createLinearRing(wayCoords), null);
@@ -433,11 +432,13 @@ public final class GeoUtils {
 
     private static TileCoordinate[] getWayBoundingBox(final TDWay way, byte zoomlevel, int enlargementInMeter) {
         double maxx = Double.NEGATIVE_INFINITY, maxy = Double.NEGATIVE_INFINITY, minx = Double.POSITIVE_INFINITY, miny = Double.POSITIVE_INFINITY;
-        for (TDNode coordinate : way.getWayNodes()) {
-            maxy = Math.max(maxy, LatLongUtils.microdegreesToDegrees(coordinate.getLatitude()));
-            miny = Math.min(miny, LatLongUtils.microdegreesToDegrees(coordinate.getLatitude()));
-            maxx = Math.max(maxx, LatLongUtils.microdegreesToDegrees(coordinate.getLongitude()));
-            minx = Math.min(minx, LatLongUtils.microdegreesToDegrees(coordinate.getLongitude()));
+        for (int i = 0, n = way.getWayNodeCount(); i < n; i++) {
+            double latitude = LatLongUtils.microdegreesToDegrees(way.getWayNodeLatitude(i));
+            double longitude = LatLongUtils.microdegreesToDegrees(way.getWayNodeLongitude(i));
+            maxy = Math.max(maxy, latitude);
+            miny = Math.min(miny, latitude);
+            maxx = Math.max(maxx, longitude);
+            minx = Math.min(minx, longitude);
         }
 
         double[] epsilonsTopLeft = computeTileEnlargement(maxy, enlargementInMeter);
