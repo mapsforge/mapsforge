@@ -540,19 +540,37 @@ public final class OSMTagMapping {
     }
 
     /**
-     * @param tagSet the tag set
-     * @return the minimum zoom level of all tags in the tag set
+     * Same as {@link #getWayTags(Set)} with the keys of the given map, in the iteration order of the map.
+     * This doesn't call {@link Map#keySet()}, because a HashMap keeps the created key set view
+     * for its whole lifetime.
+     *
+     * @param tags the tags with the ids as keys
+     * @return the corresponding {@link OSMTag}s
      */
-    public byte getZoomAppearPOI(Set<Short> tagSet) {
-        if (tagSet == null || tagSet.size() == 0) {
-            return Byte.MAX_VALUE;
-        }
+    public List<OSMTag> getWayTags(Map<Short, ?> tags) {
+        final List<OSMTag> osmTags = new ArrayList<>();
+        tags.forEach((id, value) -> osmTags.add(getWayTag(id)));
+        return osmTags;
+    }
 
-        TShortHashSet tmp = new TShortHashSet(tagSet);
+    /**
+     * @param tags the tags with the ids as keys
+     * @return the ids in the iteration order of the map
+     */
+    private static short[] tagIds(Map<Short, ?> tags) {
+        final short[] ids = new short[tags.size()];
+        final int[] i = {0};
+        tags.forEach((id, value) -> ids[i[0]++] = id);
+        return ids;
+    }
 
-        if (!this.poiZoomOverrides.isEmpty()) {
-            for (short s : tagSet) {
-                Set<OSMTag> overriddenTags = this.poiZoomOverrides.get(Short.valueOf(s));
+    private static byte getZoomAppear(short[] ids, Map<Short, Set<OSMTag>> zoomOverrides,
+                                      Map<Short, OSMTag> idToTag) {
+        TShortHashSet tmp = new TShortHashSet(ids);
+
+        if (!zoomOverrides.isEmpty()) {
+            for (short s : ids) {
+                Set<OSMTag> overriddenTags = zoomOverrides.get(Short.valueOf(s));
                 if (overriddenTags != null) {
                     for (OSMTag osmTag : overriddenTags) {
                         tmp.remove(osmTag.getId());
@@ -562,8 +580,8 @@ public final class OSMTagMapping {
 
             if (tmp.isEmpty()) {
                 StringBuilder sb = new StringBuilder();
-                for (short s : tagSet) {
-                    sb.append(this.idToPoiTag.get(Short.valueOf(s)).tagKey() + "; ");
+                for (short s : ids) {
+                    sb.append(idToTag.get(Short.valueOf(s)).tagKey() + "; ");
                 }
                 LOGGER.severe("ERROR: You have a cycle in your zoom-override definitions. Look for these tags: "
                         + sb.toString());
@@ -572,13 +590,45 @@ public final class OSMTagMapping {
 
         byte zoomAppear = Byte.MAX_VALUE;
         for (short s : tmp.toArray()) {
-            OSMTag tag = this.idToPoiTag.get(Short.valueOf(s));
+            OSMTag tag = idToTag.get(Short.valueOf(s));
             if (tag.isRenderable()) {
                 zoomAppear = (byte) Math.min(zoomAppear, tag.getZoomAppear());
             }
         }
 
         return zoomAppear;
+    }
+
+    /**
+     * @param tagSet the tag set
+     * @return the minimum zoom level of all tags in the tag set
+     */
+    public byte getZoomAppearPOI(Set<Short> tagSet) {
+        if (tagSet == null || tagSet.size() == 0) {
+            return Byte.MAX_VALUE;
+        }
+
+        short[] ids = new short[tagSet.size()];
+        int i = 0;
+        for (short s : tagSet) {
+            ids[i++] = s;
+        }
+        return getZoomAppear(ids, this.poiZoomOverrides, this.idToPoiTag);
+    }
+
+    /**
+     * Same as {@link #getZoomAppearPOI(Set)} with the keys of the given map. This doesn't call
+     * {@link Map#keySet()}, because a HashMap keeps the created key set view for its whole lifetime.
+     *
+     * @param tags the tags with the ids as keys
+     * @return the minimum zoom level of all tags
+     */
+    public byte getZoomAppearPOI(Map<Short, ?> tags) {
+        if (tags == null || tags.size() == 0) {
+            return Byte.MAX_VALUE;
+        }
+
+        return getZoomAppear(tagIds(tags), this.poiZoomOverrides, this.idToPoiTag);
     }
 
     /**
@@ -590,36 +640,27 @@ public final class OSMTagMapping {
             return Byte.MAX_VALUE;
         }
 
-        TShortHashSet tmp = new TShortHashSet(tagSet);
-
-        if (!this.wayZoomOverrides.isEmpty()) {
-            for (short s : tagSet) {
-                Set<OSMTag> overriddenTags = this.wayZoomOverrides.get(Short.valueOf(s));
-                if (overriddenTags != null) {
-                    for (OSMTag osmTag : overriddenTags) {
-                        tmp.remove(osmTag.getId());
-                    }
-                }
-            }
-
-            if (tmp.isEmpty()) {
-                StringBuilder sb = new StringBuilder();
-                for (short s : tagSet) {
-                    sb.append(this.idToWayTag.get(Short.valueOf(s)).tagKey() + "; ");
-                }
-                LOGGER.severe("ERROR: You have a cycle in your zoom-override definitions. Look for these tags: "
-                        + sb.toString());
-            }
+        short[] ids = new short[tagSet.size()];
+        int i = 0;
+        for (short s : tagSet) {
+            ids[i++] = s;
         }
-        byte zoomAppear = Byte.MAX_VALUE;
-        for (short s : tmp.toArray()) {
-            OSMTag tag = this.idToWayTag.get(Short.valueOf(s));
-            if (tag.isRenderable()) {
-                zoomAppear = (byte) Math.min(zoomAppear, tag.getZoomAppear());
-            }
+        return getZoomAppear(ids, this.wayZoomOverrides, this.idToWayTag);
+    }
+
+    /**
+     * Same as {@link #getZoomAppearWay(Set)} with the keys of the given map. This doesn't call
+     * {@link Map#keySet()}, because a HashMap keeps the created key set view for its whole lifetime.
+     *
+     * @param tags the tags with the ids as keys
+     * @return the minimum zoom level of all tags
+     */
+    public byte getZoomAppearWay(Map<Short, ?> tags) {
+        if (tags == null || tags.size() == 0) {
+            return Byte.MAX_VALUE;
         }
 
-        return zoomAppear;
+        return getZoomAppear(tagIds(tags), this.wayZoomOverrides, this.idToWayTag);
     }
 
     /**

@@ -129,7 +129,7 @@ abstract class BaseTileBasedDataProcessor implements TileBasedDataProcessor, Nod
                     addWayToTiles(outerWay, BaseTileBasedDataProcessor.this.bboxEnlargement);
                     handleVirtualOuterWay(outerWay);
                     // adjust tag statistics, cannot be omitted!!!
-                    countWayTags(relation.getTags().keySet());
+                    countWayTags(relation.getTags());
                 }
 
                 // the outer way consists of only one segment
@@ -154,7 +154,7 @@ abstract class BaseTileBasedDataProcessor implements TileBasedDataProcessor, Nod
                         // handle relation tags
                         handleAdditionalRelationTags(outerWay, relation);
                         addWayToTiles(outerWay, BaseTileBasedDataProcessor.this.bboxEnlargement);
-                        countWayTags(outerWay.getTags().keySet());
+                        countWayTags(outerWay.getTags());
                     }
                 }
 
@@ -179,28 +179,29 @@ abstract class BaseTileBasedDataProcessor implements TileBasedDataProcessor, Nod
                     if (innerSegments.size() == 1) {
                         innerWay = innerSegments.getFirst();
                         if (innerWay.hasTags() && outer.hasTags()) {
-                            int contained = 0;
-                            for (Entry<Short, Object> innerTag : innerWay.getTags().entrySet()) {
-                                for (Entry<Short, Object> outerTag : outer.getTags().entrySet()) {
-                                    if (innerTag.getKey().equals(outerTag.getKey())) {
-                                        Object innerValue = innerTag.getValue();
-                                        Object outerValue = outerTag.getValue();
-                                        if (innerValue != null) {
-                                            if (outerValue != null) {
-                                                if ((innerValue instanceof Byte && outerValue instanceof Byte && innerValue.equals(outerValue))
-                                                        || (innerValue instanceof Integer && outerValue instanceof Integer && innerValue.equals(outerValue))
-                                                        || (innerValue instanceof Float && outerValue instanceof Float && innerValue.equals(outerValue))
-                                                        || (innerValue instanceof Short && outerValue instanceof Short && innerValue.equals(outerValue))
-                                                        || (innerValue instanceof String && outerValue instanceof String && innerValue.equals(outerValue))) {
-                                                    contained++;
-                                                }
+                            // forEach and containsKey/get instead of entrySet(): a HashMap keeps the created
+                            // entry set view for its whole lifetime
+                            final Map<Short, Object> outerTags = outer.getTags();
+                            final int[] containedCount = {0};
+                            innerWay.getTags().forEach((key, innerValue) -> {
+                                if (outerTags.containsKey(key)) {
+                                    Object outerValue = outerTags.get(key);
+                                    if (innerValue != null) {
+                                        if (outerValue != null) {
+                                            if ((innerValue instanceof Byte && outerValue instanceof Byte && innerValue.equals(outerValue))
+                                                    || (innerValue instanceof Integer && outerValue instanceof Integer && innerValue.equals(outerValue))
+                                                    || (innerValue instanceof Float && outerValue instanceof Float && innerValue.equals(outerValue))
+                                                    || (innerValue instanceof Short && outerValue instanceof Short && innerValue.equals(outerValue))
+                                                    || (innerValue instanceof String && outerValue instanceof String && innerValue.equals(outerValue))) {
+                                                containedCount[0]++;
                                             }
-                                        } else if (outerValue == null) {
-                                            contained++;
                                         }
+                                    } else if (outerValue == null) {
+                                        containedCount[0]++;
                                     }
                                 }
-                            }
+                            });
+                            int contained = containedCount[0];
                             if (contained == innerWay.getTags().size()) {
                                 BaseTileBasedDataProcessor.this.innerWaysWithoutAdditionalTags.add(innerWay.getId());
                             }
@@ -432,14 +433,17 @@ abstract class BaseTileBasedDataProcessor implements TileBasedDataProcessor, Nod
 
         Long rootId = this.partRootRelations.get(tdWay.getId());
         if (rootId == null) {
-            OSMTagMapping mapping = OSMTagMapping.getInstance();
+            final OSMTagMapping mapping = OSMTagMapping.getInstance();
 
-            // Remove accidentally written ids in OSM
-            for (Short aShort : tdWay.getTags().keySet()) {
-                if (mapping.getWayTag(aShort).getKey().equals("id")) {
-                    tdWay.getTags().remove(aShort);
-                    break;
+            // Remove accidentally written ids in OSM (the first one in iteration order)
+            final Short[] idKey = {null};
+            tdWay.getTags().forEach((key, value) -> {
+                if (idKey[0] == null && mapping.getWayTag(key).getKey().equals("id")) {
+                    idKey[0] = key;
                 }
+            });
+            if (idKey[0] != null) {
+                tdWay.getTags().remove(idKey[0]);
             }
 
             // Add id to root element (respecting tag-mapping file)
@@ -512,16 +516,13 @@ abstract class BaseTileBasedDataProcessor implements TileBasedDataProcessor, Nod
         if (poi == null || poi.getTags() == null) {
             return;
         }
-        for (short tag : poi.getTags().keySet()) {
-            this.histogramPoiTags.adjustOrPutValue(tag, 1, 1);
-        }
+        poi.getTags().forEach((tag, value) -> this.histogramPoiTags.adjustOrPutValue(tag, 1, 1));
     }
 
-    protected void countWayTags(Set<Short> tags) {
+    protected void countWayTags(Map<Short, Object> tags) {
         if (tags != null) {
-            for (short tag : tags) {
-                this.histogramWayTags.adjustOrPutValue(tag, 1, 1);
-            }
+            // forEach instead of keySet(): a HashMap keeps the created key set view for its whole lifetime
+            tags.forEach((tag, value) -> this.histogramWayTags.adjustOrPutValue(tag, 1, 1));
         }
     }
 
@@ -532,7 +533,7 @@ abstract class BaseTileBasedDataProcessor implements TileBasedDataProcessor, Nod
      */
     protected void countWayTags(TDWay way) {
         if (way != null) {
-            countWayTags(way.getTags().keySet());
+            countWayTags(way.getTags());
         }
     }
 

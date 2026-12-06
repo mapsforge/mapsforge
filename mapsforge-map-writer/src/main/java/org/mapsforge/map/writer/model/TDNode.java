@@ -205,7 +205,7 @@ public class TDNode {
             }
             return Byte.MAX_VALUE;
         }
-        return OSMTagMapping.getInstance().getZoomAppearPOI(tags.keySet());
+        return OSMTagMapping.getInstance().getZoomAppearPOI(tags);
     }
 
     @Override

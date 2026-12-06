@@ -222,7 +222,7 @@ public class TDRelation {
      * @return true if the relation represents a coastline
      */
     public boolean isCoastline() {
-        List<OSMTag> osmTags = OSMTagMapping.getInstance().getWayTags(this.tags.keySet());
+        List<OSMTag> osmTags = OSMTagMapping.getInstance().getWayTags(this.tags);
         for (OSMTag tag : osmTags) {
             if (tag.isCoastline()) {
                 return true;
