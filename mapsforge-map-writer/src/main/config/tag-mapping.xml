@@ -113,6 +113,7 @@
 
     <!-- PLACES TAGS -->
     <pois>
+        <osm-tag key="place" value="state" zoom-appear="5" />
         <osm-tag key="place" value="city" zoom-appear="6" />
         <osm-tag key="place" value="country" zoom-appear="3" />
         <osm-tag key="place" value="hamlet" zoom-appear="12" />
