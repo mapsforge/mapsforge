@@ -170,7 +170,8 @@ public class ElevationAPI {
 
         ElevationBitmap elevationBitmap = null;
 
-        if (elevationBitmapRef[0] != null) {
+        // The bitmap of the previous point can only be reused if this point is in the same HGT file
+        if (isBitmapOf(elevationBitmapRef[0], hgtLat, hgtLon)) {
             elevationBitmap = elevationBitmapRef[0];
         } else {
             try {
@@ -178,9 +179,7 @@ public class ElevationAPI {
             } catch (Exception ignored) {
             }
 
-            if (elevationBitmap != null) {
-                elevationBitmapRef[0] = elevationBitmap;
-            }
+            elevationBitmapRef[0] = elevationBitmap;
         }
 
         if (elevationBitmap != null) {
@@ -237,6 +236,13 @@ public class ElevationAPI {
         }
 
         return elevation;
+    }
+
+    /**
+     * @return {@code true} if the bitmap was made from the HGT file with the given south-west corner.
+     */
+    protected boolean isBitmapOf(ElevationBitmap elevationBitmap, int hgtLat, int hgtLon) {
+        return elevationBitmap != null && elevationBitmap.area.minLatitude == hgtLat && elevationBitmap.area.minLongitude == hgtLon;
     }
 
     protected short getNwnw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
@@ -316,32 +322,28 @@ public class ElevationAPI {
             xSpill = 1 + x - width;
         }
 
+        // Rows go from north to south
         if (y < 0) {
-            hgtLat -= Hillshading.ShadingLatStep;
+            hgtLat += Hillshading.ShadingLatStep;
             ySpill = y;
         } else if (y >= height) {
-            hgtLat += Hillshading.ShadingLatStep;
+            hgtLat -= Hillshading.ShadingLatStep;
             ySpill = 1 + y - height;
         }
 
         ElevationBitmap elevationBitmap = null;
 
         if (xSpill != 0 || ySpill != 0) {
+            // Do not store the neighbor in the reference, other data points are still read from the original bitmap
             try {
                 elevationBitmap = (ElevationBitmap) this.elevationCache.getHillshadingBitmap(hgtLat, hgtLon, 0, 0, 0, 0);
             } catch (Exception ignored) {
-            }
-
-            if (elevationBitmap != null) {
-                elevationBitmapRef[0] = elevationBitmap;
             }
         } else {
             elevationBitmap = elevationBitmapRef[0];
         }
 
         if (elevationBitmap != null) {
-            width = elevationBitmap.width;
-            height = elevationBitmap.height;
             final byte[] buffer = elevationBitmap.buffer;
 
             if (buffer != null) {
@@ -357,7 +359,13 @@ public class ElevationAPI {
                     y = ySpill - 1;
                 }
 
-                retVal = getPoint(x, y, buffer, width);
+                // The neighbor can have a different resolution
+                if (elevationBitmap.width != width || elevationBitmap.height != height) {
+                    x = x * elevationBitmap.width / width;
+                    y = y * elevationBitmap.height / height;
+                }
+
+                retVal = getPoint(x, y, buffer, elevationBitmap.width);
             }
         }
 

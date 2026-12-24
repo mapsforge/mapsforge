@@ -26,23 +26,24 @@ public class ElevationBitmap extends BaseBitmap implements HillshadingBitmap {
     public byte[] buffer;
     public int width;
     public int height;
+    public BoundingBox area;
+
+    @Override
+    public BoundingBox getAreaRect() {
+        return area;
+    }
+
+    @Override
+    public long getSizeBytes() {
+        return buffer == null ? 0 : buffer.length;
+    }
 
     // ***************************
     // Methods below are not used.
     // ***************************
 
     @Override
-    public BoundingBox getAreaRect() {
-        return null;
-    }
-
-    @Override
     public int getPadding() {
-        return 0;
-    }
-
-    @Override
-    public long getSizeBytes() {
         return 0;
     }
 

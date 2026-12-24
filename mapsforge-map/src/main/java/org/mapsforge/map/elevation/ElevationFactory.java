@@ -44,6 +44,7 @@ public class ElevationFactory implements GraphicFactory {
         elevationBitmap.buffer = buffer;
         elevationBitmap.width = width;
         elevationBitmap.height = height;
+        elevationBitmap.area = area;
 
         return elevationBitmap;
     }
