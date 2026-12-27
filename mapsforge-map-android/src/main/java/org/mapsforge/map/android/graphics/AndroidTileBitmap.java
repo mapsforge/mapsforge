@@ -195,6 +195,19 @@ public class AndroidTileBitmap extends AndroidBitmap implements TileBitmap {
         }
     }
 
+    /**
+     * Only bitmaps having the requested tile size are ever taken from the reusable set. The original has a different
+     * size, so it would stay there unused, wasting memory. Therefore its memory is released immediately.
+     */
+    @Override
+    public void scaleTo(int width, int height) {
+        if (getWidth() != width || getHeight() != height) {
+            final android.graphics.Bitmap original = this.bitmap;
+            this.bitmap = android.graphics.Bitmap.createScaledBitmap(original, width, height, true);
+            original.recycle();
+        }
+    }
+
     private BitmapFactory.Options createTileBitmapFactoryOptions(int tileSize, boolean isTransparent) {
         BitmapFactory.Options bitmapFactoryOptions = new BitmapFactory.Options();
         if (isTransparent) {
