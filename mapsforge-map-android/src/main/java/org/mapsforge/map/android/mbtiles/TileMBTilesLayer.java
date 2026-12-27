@@ -1,6 +1,6 @@
 /*
  * Copyright 2025 cpesch
- * Copyright 2025 moving-bits
+ * Copyright 2025-2026 moving-bits
  *
  * This program is free software: you can redistribute it and/or modify it under the
  * terms of the GNU Lesser General Public License as published by the Free Software
@@ -28,14 +28,53 @@ import org.mapsforge.map.model.DisplayModel;
 import org.mapsforge.map.model.MapViewPosition;
 import org.mapsforge.map.model.common.Observer;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 public class TileMBTilesLayer extends TileLayer<MBTilesRendererJob> implements Observer {
+    private static final Logger LOGGER = Logger.getLogger(TileMBTilesLayer.class.getName());
+
     private final MBTilesRenderer renderer;
     private MBTilesMapWorkerPool mapWorkerPool;
+    private int zoomLevelMin = 0;
+    private int zoomLevelMax = Byte.MAX_VALUE;
 
     public TileMBTilesLayer(final TileCache tileCache, final MapViewPosition mapViewPosition, final boolean isTransparent,
                             final MBTilesFile file, final GraphicFactory graphicFactory) {
         super(tileCache, mapViewPosition, graphicFactory.createMatrix(), isTransparent);
         this.renderer = new MBTilesRenderer(file, graphicFactory);
+        initZoomLevels(file);
+    }
+
+    /**
+     * Reads the zoom levels supported by the file. If they cannot be determined, zoom levels are not restricted.
+     */
+    private void initZoomLevels(final MBTilesFile file) {
+        try {
+            final Integer max = file.getZoomLevelMax();
+            if (max != null) {
+                this.zoomLevelMin = file.getZoomLevelMin();
+                this.zoomLevelMax = max;
+            }
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.WARNING, "Could not read zoom levels of MBTiles file", e);
+        }
+    }
+
+    /**
+     * Outside of the zoom levels supported by the file there is nothing to draw. Without this check an empty bitmap
+     * would be created and cached for every tile position.
+     */
+    @Override
+    public void draw(final BoundingBox boundingBox, final byte zoomLevel, final Canvas canvas, final Point topLeftPoint, final Rotation rotation) {
+        if (zoomLevel < this.zoomLevelMin || zoomLevel > this.zoomLevelMax) {
+            if (!this.isTransparent) {
+                canvas.resetClip();
+                canvas.fillColor(this.displayModel.getBackgroundColor());
+            }
+            return;
+        }
+        super.draw(boundingBox, zoomLevel, canvas, topLeftPoint, rotation);
     }
 
     public synchronized void setDisplayModel(final DisplayModel displayModel) {
