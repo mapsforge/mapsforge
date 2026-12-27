@@ -47,6 +47,7 @@
                 <name lang="it" value="Acqua potabile" />
                 <name lang="nl" value="Drinkwater" />
                 <mapping tag="amenity=drinking_water" />
+                <mapping tag="man_made=water_tap" />
             </category>
             <category title="Public grills">
                 <name lang="de" value="Grillplätze" />
@@ -183,6 +184,15 @@
                 <name lang="it" value="Autostazioni" />
                 <name lang="nl" value="Busstations" />
                 <mapping tag="amenity=bus_station" />
+            </category>
+            <category title="Train stations">
+                <name lang="de" value="Bahnhöfe" />
+                <name lang="es" value="Estaciones de tren" />
+                <name lang="fr" value="Gares" />
+                <name lang="it" value="Stazioni ferroviarie" />
+                <name lang="nl" value="Treinstations" />
+                <mapping tag="railway=station" />
+                <mapping tag="railway=halt" />
             </category>
             <category title="Car rental stations">
                 <name lang="de" value="Autovermietung" />
@@ -327,7 +337,13 @@
                 <name lang="it" value="Ospedali" />
                 <name lang="nl" value="Ziekenhuizen" />
                 <mapping tag="amenity=hospital" />
-                <!-- Added -->
+            </category>
+            <category title="Clinics">
+                <name lang="de" value="Kliniken" />
+                <name lang="es" value="Clínicas" />
+                <name lang="fr" value="Cliniques" />
+                <name lang="it" value="Cliniche" />
+                <name lang="nl" value="Klinieken" />
                 <mapping tag="amenity=clinic" />
             </category>
             <category title="Places to drop babies for remorse">
@@ -362,7 +378,6 @@
                 <name lang="nl" value="Verzorgingstehuizen" />
                 <mapping tag="amenity=nursing_home" />
             </category>
-            <!-- TODO There are a lot of different social facilities -->
             <!--<category title="Social Facilities">
                 <name lang="de" value="Soziale Einrichtungen" />
                 <name lang="es" value="Instalaciones sociales" />
@@ -378,6 +393,14 @@
                 <name lang="it" value="Cliniche veterinarie" />
                 <name lang="nl" value="Dierenartspraktijken" />
                 <mapping tag="amenity=veterinary" />
+            </category>
+            <category title="Defibrillators">
+                <name lang="de" value="Defibrillatoren" />
+                <name lang="es" value="Desfibriladores" />
+                <name lang="fr" value="Défibrillateurs" />
+                <name lang="it" value="Defibrillatori" />
+                <name lang="nl" value="Defibrillatoren" />
+                <mapping tag="emergency=defibrillator" />
             </category>
         </category>
         <category title="Entertainment, arts and culture">
@@ -619,6 +642,7 @@
                 <name lang="it" value="Rifugi per intemperie" />
                 <name lang="nl" value="Schuilhutten / Schuilplaatsen" />
                 <mapping tag="amenity=shelter" />
+                <mapping tag="tourism=wilderness_hut" />
             </category>
             <category title="Public telephones">
                 <name lang="de" value="Öffentliche Fernsprecher / Telefonzellen" />
@@ -636,6 +660,14 @@
                 <name lang="nl" value="Openbare toiletten" />
                 <mapping tag="amenity=toilets" />
             </category>
+            <category title="Showers">
+                <name lang="de" value="Duschen" />
+                <name lang="es" value="Duchas" />
+                <name lang="fr" value="Douches" />
+                <name lang="it" value="Docce" />
+                <name lang="nl" value="Douches" />
+                <mapping tag="amenity=shower" />
+            </category>
             <category title="Town halls">
                 <name lang="de" value="Rathäuser" />
                 <name lang="es" value="Ayuntamientos" />
@@ -644,7 +676,6 @@
                 <name lang="nl" value="Gemeenteloketten / Stadhuizen" />
                 <mapping tag="amenity=townhall" />
             </category>
-            <!-- TODO Not specific enough, have better would be vending=#### under appropriate category -->
             <!--<category title="Vending machines">
                 <name lang="de" value="Verkaufsautomaten" />
                 <name lang="es" value="Máquinas expendedoras" />
@@ -2341,6 +2372,15 @@
             <name lang="nl" value="Bron / Waterbron" />
             <mapping tag="natural=spring" />
         </category>
+        <category title="Swimming spot">
+            <name lang="de" value="Badestelle" />
+            <name lang="es" value="Zona de baño" />
+            <name lang="fr" value="Baignade" />
+            <name lang="it" value="Area balneabile" />
+            <name lang="nl" value="Zwemplek" />
+            <mapping tag="natural=beach" />
+            <mapping tag="leisure=swimming_area" />
+        </category>
     </category>
 
     <!-- Office -->
@@ -2594,13 +2634,7 @@
         </category>
     </category>
 
-    <!-- Railway -->
-    <!-- TODO -->
-
-    <!-- Route -->
-
     <!-- Shop -->
-    <!-- TODO This should be cleared up further -->
     <category title="Shop">
         <name lang="de" value="Geschäfte / Einkaufen" />
         <name lang="es" value="Comercios y tiendas" />
@@ -3089,6 +3123,7 @@
             <name lang="nl" value="Motordealers en reparatie" />
             <mapping tag="shop=motorcycle" />
             <mapping tag="shop=motorcycle_repair" />
+            <mapping tag="shop=motorcycle_parts" />
         </category>
         <category title="Musical instruments">
             <name lang="de" value="Musikalienhandlungen / Musikinstrumente" />
@@ -3990,6 +4025,7 @@
             <name lang="nl" value="Motordealers en reparatie" />
             <mapping tag="shop=motorcycle" />
             <mapping tag="shop=motorcycle_repair" />
+            <mapping tag="shop=motorcycle_parts" />
         </category>
         <category title="Motorcycle parking areas">
             <name lang="de" value="Motorradparkplätze" />
