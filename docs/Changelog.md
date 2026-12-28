@@ -5,6 +5,7 @@
 - Map writer improvements [#1833](https://github.com/mapsforge/mapsforge/discussions/1833)
 - Fix map writer POI bytes [#1829](https://github.com/mapsforge/mapsforge/pull/1829)
 - Fix RTL way names on desktop [#1832](https://github.com/mapsforge/mapsforge/pull/1832)
+- Fix label position of polygons with multiple way data blocks
 - Map theme improvements
 - Minor improvements and bug fixes
 - [Solved issues](https://github.com/mapsforge/mapsforge/issues?q=is%3Aclosed+milestone%3A0.32.0)
