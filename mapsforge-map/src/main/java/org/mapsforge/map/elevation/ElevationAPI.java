@@ -342,8 +342,6 @@ public class ElevationAPI {
         }
 
         if (elevationBitmap != null) {
-            width = elevationBitmap.width;
-            height = elevationBitmap.height;
             final byte[] buffer = elevationBitmap.buffer;
 
             if (buffer != null) {
@@ -359,7 +357,13 @@ public class ElevationAPI {
                     y = ySpill - 1;
                 }
 
-                retVal = getPoint(x, y, buffer, width);
+                // The neighbor can have a different resolution
+                if (elevationBitmap.width != width || elevationBitmap.height != height) {
+                    x = x * elevationBitmap.width / width;
+                    y = y * elevationBitmap.height / height;
+                }
+
+                retVal = getPoint(x, y, buffer, elevationBitmap.width);
             }
         }
 
