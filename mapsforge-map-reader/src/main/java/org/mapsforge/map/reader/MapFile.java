@@ -875,18 +875,19 @@ public class MapFile extends MapDataStore {
                 return null;
             }
 
+            LatLong labelLatLong = null;
             for (int wayDataBlock = 0; wayDataBlock < wayDataBlocks; ++wayDataBlock) {
                 LatLong[][] wayNodes = processWayDataBlock(tileLatitude, tileLongitude, featureWayDoubleDeltaEncoding, readBuffer);
                 if (wayNodes != null) {
+                    // the label position is relative to the first way node of the first block and applies to all blocks
+                    if (labelPosition != null && wayDataBlock == 0) {
+                        labelLatLong = new LatLong(wayNodes[0][0].latitude + LatLongUtils.microdegreesToDegrees(labelPosition[1]),
+                                wayNodes[0][0].longitude + LatLongUtils.microdegreesToDegrees(labelPosition[0]));
+                    }
                     if (filterRequired && wayFilterEnabled && !wayFilterBbox.intersectsArea(wayNodes)) {
                         continue;
                     }
                     if (Selector.ALL == selector || featureName || featureHouseNumber || featureRef || wayAsLabelTagFilter(tags)) {
-                        LatLong labelLatLong = null;
-                        if (labelPosition != null) {
-                            labelLatLong = new LatLong(wayNodes[0][0].latitude + LatLongUtils.microdegreesToDegrees(labelPosition[1]),
-                                    wayNodes[0][0].longitude + LatLongUtils.microdegreesToDegrees(labelPosition[0]));
-                        }
                         ways.add(new Way(layer, tags, wayNodes, labelLatLong));
                     }
                 }
