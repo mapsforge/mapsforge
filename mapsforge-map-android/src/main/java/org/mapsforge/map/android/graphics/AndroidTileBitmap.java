@@ -18,11 +18,16 @@ package org.mapsforge.map.android.graphics;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.os.Build;
 import org.mapsforge.core.graphics.CorruptedInputStreamException;
 import org.mapsforge.core.graphics.TileBitmap;
 import org.mapsforge.core.util.IOUtils;
 
+import java.io.BufferedInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.lang.ref.SoftReference;
 import java.util.*;
@@ -45,7 +50,7 @@ public class AndroidTileBitmap extends AndroidBitmap implements TileBitmap {
     private static AtomicInteger tileInstances;
 
     // For modern Android versions, bitmap storage can be recycled. To support different tile
-    // sizes we have a hashmap that contains the caches by tileSize/alpha
+    // sizes we have a hashmap that contains the caches by size/config
 
     static {
         if (AndroidGraphicFactory.DEBUG_BITMAPS) {
@@ -53,15 +58,24 @@ public class AndroidTileBitmap extends AndroidBitmap implements TileBitmap {
         }
     }
 
-    private static int composeHash(int tileSize, boolean isTransparent) {
-        if (isTransparent) {
-            return tileSize + 0x10000000;
-        }
-        return tileSize;
+    /**
+     * The config is used instead of {@link Bitmap#hasAlpha()}, as the latter depends on the content: an opaque image
+     * decoded for a transparent layer has no alpha, but its memory can be reused for any other tile of that layer.
+     */
+    private static int composeHash(int tileSize, Bitmap.Config config) {
+        return tileSize + (config.ordinal() << 24);
     }
 
-    private static android.graphics.Bitmap getTileBitmapFromReusableSet(int tileSize, boolean isTransparent) {
-        int hash = composeHash(tileSize, isTransparent);
+    private static Bitmap.Config getConfig(boolean isTransparent) {
+        return isTransparent ? AndroidGraphicFactory.TRANSPARENT_BITMAP
+                : AndroidGraphicFactory.INSTANCE.getNonTransparentBitmapConfig();
+    }
+
+    /**
+     * @return an empty bitmap in the same state as a newly created one, or null if there is none to be reused.
+     */
+    private static android.graphics.Bitmap getTileBitmapFromReusableSet(int tileSize, Bitmap.Config config) {
+        int hash = composeHash(tileSize, config);
 
         synchronized (reusableTileBitmaps) {
             Set<SoftReference<Bitmap>> subSet = reusableTileBitmaps.get(hash);
@@ -75,9 +89,8 @@ public class AndroidTileBitmap extends AndroidBitmap implements TileBitmap {
                 candidate = iterator.next().get();
                 if (null != candidate && candidate.isMutable()) {
                     bitmap = candidate;
-                    if (isTransparent) {
-                        bitmap.eraseColor(android.graphics.Color.TRANSPARENT);
-                    }
+                    bitmap.setHasAlpha(true);
+                    bitmap.eraseColor(android.graphics.Color.TRANSPARENT);
                     // Remove from reusable set so it can't be used again.
                     iterator.remove();
                     break;
@@ -105,8 +118,10 @@ public class AndroidTileBitmap extends AndroidBitmap implements TileBitmap {
             if (AndroidGraphicFactory.DEBUG_BITMAPS) {
                 tileInstances.incrementAndGet();
             }
-            this.bitmap = BitmapFactory.decodeStream(inputStream, null,
-                    createTileBitmapFactoryOptions(tileSize, isTransparent));
+            // the stream needs to be read twice: size first, then content
+            final InputStream resettableStream = inputStream.markSupported() ? inputStream : new BufferedInputStream(inputStream);
+            this.bitmap = BitmapFactory.decodeStream(resettableStream, null,
+                    createTileBitmapFactoryOptions(resettableStream, isTransparent));
             // somehow on Android the decode stream can succeed, but the bitmap remains invalid.
             // Asking for the width forces the bitmap to be fully loaded and a NullPointerException
             // is triggered if the stream is not readable,
@@ -127,12 +142,11 @@ public class AndroidTileBitmap extends AndroidBitmap implements TileBitmap {
 
     AndroidTileBitmap(int tileSize, boolean isTransparent) {
         super();
+        final Bitmap.Config config = getConfig(isTransparent);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.HONEYCOMB) {
-            this.bitmap = getTileBitmapFromReusableSet(tileSize, isTransparent);
+            this.bitmap = getTileBitmapFromReusableSet(tileSize, config);
         }
         if (this.bitmap == null) {
-            android.graphics.Bitmap.Config config = isTransparent ? AndroidGraphicFactory.TRANSPARENT_BITMAP
-                    : AndroidGraphicFactory.INSTANCE.getNonTransparentBitmapConfig();
             this.bitmap = AndroidBitmap.createAndroidBitmap(tileSize, tileSize, config);
         }
         if (AndroidGraphicFactory.DEBUG_BITMAPS) {
@@ -162,6 +176,27 @@ public class AndroidTileBitmap extends AndroidBitmap implements TileBitmap {
         this.timestamp = timestamp;
     }
 
+    /**
+     * Scales into a reused bitmap if possible, and offers the original for reuse.
+     */
+    @Override
+    public void scaleTo(int width, int height) {
+        final Bitmap original = this.bitmap;
+        if (original.getWidth() == width && original.getHeight() == height) {
+            return;
+        }
+        final Bitmap.Config config = original.getConfig();
+        Bitmap scaled = width == height && config != null ? getTileBitmapFromReusableSet(width, config) : null;
+        if (scaled == null) {
+            scaled = Bitmap.createScaledBitmap(original, width, height, true);
+        } else {
+            scaled.setHasAlpha(original.hasAlpha());
+            new Canvas(scaled).drawBitmap(original, null, new Rect(0, 0, width, height), new Paint(Paint.FILTER_BITMAP_FLAG));
+        }
+        destroyBitmap();
+        this.bitmap = scaled;
+    }
+
     @Override
     protected void destroy() {
         super.destroy();
@@ -175,10 +210,16 @@ public class AndroidTileBitmap extends AndroidBitmap implements TileBitmap {
     protected void destroyBitmap() {
         if (this.bitmap != null) {
             // bitmap can be null if there is an error creating it
+            final Bitmap.Config config = this.bitmap.getConfig();
+            if (config == null || !this.bitmap.isMutable() || getWidth() != getHeight()) {
+                // can never be reused, leave it to the garbage collector
+                this.bitmap = null;
+                return;
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.HONEYCOMB) {
                 final int tileSize = this.getHeight();
                 synchronized (reusableTileBitmaps) {
-                    int hash = composeHash(tileSize, this.bitmap.hasAlpha());
+                    int hash = composeHash(tileSize, config);
                     if (!reusableTileBitmaps.containsKey(hash)) {
                         // if the set specific to the tile size does not exist, create it. It will
                         // never be destroyed, but the contained bitmaps will be recycled if memory
@@ -195,22 +236,27 @@ public class AndroidTileBitmap extends AndroidBitmap implements TileBitmap {
         }
     }
 
-    private BitmapFactory.Options createTileBitmapFactoryOptions(int tileSize, boolean isTransparent) {
-        BitmapFactory.Options bitmapFactoryOptions = new BitmapFactory.Options();
-        if (isTransparent) {
-            bitmapFactoryOptions.inPreferredConfig = AndroidGraphicFactory.TRANSPARENT_BITMAP;
-        } else {
-            bitmapFactoryOptions.inPreferredConfig = AndroidGraphicFactory.INSTANCE.getNonTransparentBitmapConfig();
+    /**
+     * An image can only be decoded into a bitmap which is large enough, and its size may differ from the tile size
+     * (it gets scaled later on), so determine size and config of the image first. The stream is reset afterwards.
+     */
+    private static BitmapFactory.Options createTileBitmapFactoryOptions(InputStream inputStream, boolean isTransparent) throws IOException {
+        final BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inPreferredConfig = getConfig(isTransparent);
+
+        options.inJustDecodeBounds = true;
+        inputStream.mark(Integer.MAX_VALUE);
+        BitmapFactory.decodeStream(inputStream, null, options);
+        inputStream.reset();
+        options.inJustDecodeBounds = false;
+
+        options.inMutable = true; // otherwise the bitmap could not be reused later on
+        // images having an alpha channel are not decoded to the preferred config if that does not support alpha
+        final Bitmap.Config config = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? options.outConfig : options.inPreferredConfig;
+        if (config != null && options.outWidth > 0 && options.outWidth == options.outHeight) {
+            options.inSampleSize = 1; // not really sure why this is required, but otherwise decoding fails
+            options.inBitmap = getTileBitmapFromReusableSet(options.outWidth, config);
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.HONEYCOMB) {
-            android.graphics.Bitmap reusableBitmap = getTileBitmapFromReusableSet(tileSize, isTransparent);
-            if (reusableBitmap != null) {
-                bitmapFactoryOptions.inMutable = true;
-                bitmapFactoryOptions.inSampleSize = 1; // not really sure why this is required, but otherwise decoding
-                // fails
-                bitmapFactoryOptions.inBitmap = getTileBitmapFromReusableSet(tileSize, isTransparent);
-            }
-        }
-        return bitmapFactoryOptions;
+        return options;
     }
 }
