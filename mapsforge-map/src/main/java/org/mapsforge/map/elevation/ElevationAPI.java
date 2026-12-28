@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 Sublimis
+ * Copyright 2025-2026 Sublimis
  *
  * This program is free software: you can redistribute it and/or modify it under the
  * terms of the GNU Lesser General Public License as published by the Free Software
@@ -50,10 +50,13 @@ public class ElevationAPI {
     /**
      * Get elevations for a set of location points using {@link Mode#BICUBIC} interpolation mode.
      *
-     * @param latLon Input array of latitude-longitude pairs. Eg. one point is {@code latLon[0] = lat, latLon[1] = lon}.
+     * @param latLon Input array of latitude-longitude pairs. E.g. one point is
+     *               {@code latLon[0] = lat, latLon[1] = lon}.
      * @param output Output array, with the length exactly half the length of the input array.
-     * @return Number of valid elevations found. If there is no missing data, this will be equal to the length of the output array (i.e. the number of points in the input array).
-     * In any case, each output array element will contain the elevation in meters (referenced to the WGS84/EGM96 geoid) for the corresponding input array point, or {@link ElevationAPI#INVALID_VALUE} if data is missing.
+     * @return Number of valid elevations found. If there is no missing data, this will be equal to the length
+     * of the output array (i.e. the number of points in the input array). In any case, each output array
+     * element will contain the elevation in meters (referenced to the WGS84/EGM96 geoid) for the
+     * corresponding input array point, or {@link ElevationAPI#INVALID_VALUE} if data is missing.
      */
     public int getElevation(final double[] latLon, final double[] output) {
         return getElevation(latLon, output, Mode.BICUBIC);
@@ -62,23 +65,26 @@ public class ElevationAPI {
     /**
      * Get elevations for a set of location points.
      *
-     * @param latLon Input array of latitude-longitude pairs. Eg. one point is {@code latLon[0] = lat, latLon[1] = lon}.
+     * @param latLon Input array of latitude-longitude pairs. E.g. one point is
+     *               {@code latLon[0] = lat, latLon[1] = lon}.
      * @param output Output array, with the length exactly half the length of the input array.
      * @param mode   Interpolation mode, either {@link Mode#BICUBIC} (default) or {@link Mode#BILINEAR}.
-     * @return Number of valid elevations found. If there is no missing data, this will be equal to the length of the output array (i.e. the number of points in the input array).
-     * In any case, each output array element will contain the elevation in meters (referenced to the WGS84/EGM96 geoid) for the corresponding input array point, or {@link ElevationAPI#INVALID_VALUE} if data is missing.
+     * @return Number of valid elevations found. If there is no missing data, this will be equal to the length
+     * of the output array (i.e. the number of points in the input array). In any case, each output array
+     * element will contain the elevation in meters (referenced to the WGS84/EGM96 geoid) for the
+     * corresponding input array point, or {@link ElevationAPI#INVALID_VALUE} if data is missing.
      */
     public int getElevation(final double[] latLon, final double[] output, Mode mode) {
         int retVal = 0;
 
         if (latLon != null) {
-            final ElevationBitmap[] elevationBitmapRef = new ElevationBitmap[]{null};
+            final FastCache fastCache = getNewFastCacheInstance();
 
             for (int i = 0; i < latLon.length / 2; i++) {
                 final double lat = latLon[2 * i];
                 final double lon = latLon[2 * i + 1];
 
-                final double elevation = getElevation(lat, lon, elevationBitmapRef, mode);
+                final double elevation = getElevation(lat, lon, fastCache, mode);
 
                 output[i] = elevation;
 
@@ -94,10 +100,13 @@ public class ElevationAPI {
     /**
      * Get elevations for a set of location points using {@link Mode#BICUBIC} interpolation mode.
      *
-     * @param latLon Input list of latitude-longitude pairs. Eg. one point is {@code latLon[0] = lat, latLon[1] = lon}.
+     * @param latLon Input list of latitude-longitude pairs. E.g. one point is
+     *               {@code latLon[0] = lat, latLon[1] = lon}.
      * @param output Output array, with the length exactly the length of the input list.
-     * @return Number of valid elevations found. If there is no missing data, this will be equal to the length of the output array (i.e. the number of points in the input list).
-     * In any case, each output array element will contain the elevation in meters (referenced to the WGS84/EGM96 geoid) for the corresponding input array point, or {@link ElevationAPI#INVALID_VALUE} if data is missing.
+     * @return Number of valid elevations found. If there is no missing data, this will be equal to the length
+     * of the output array (i.e. the number of points in the input list). In any case, each output array
+     * element will contain the elevation in meters (referenced to the WGS84/EGM96 geoid) for the
+     * corresponding input array point, or {@link ElevationAPI#INVALID_VALUE} if data is missing.
      */
     public int getElevation(final List<double[]> latLon, final double[] output) {
         return getElevation(latLon, output, Mode.BICUBIC);
@@ -106,22 +115,25 @@ public class ElevationAPI {
     /**
      * Get elevations for a set of location points.
      *
-     * @param latLon Input list of latitude-longitude pairs. Eg. one point is {@code latLon[0] = lat, latLon[1] = lon}.
+     * @param latLon Input list of latitude-longitude pairs. E.g. one point is
+     *               {@code latLon[0] = lat, latLon[1] = lon}.
      * @param output Output array, with the length exactly the length of the input list.
      * @param mode   Interpolation mode, either {@link Mode#BICUBIC} (default) or {@link Mode#BILINEAR}.
-     * @return Number of valid elevations found. If there is no missing data, this will be equal to the length of the output array (i.e. the number of points in the input list).
-     * In any case, each output array element will contain the elevation in meters (referenced to the WGS84/EGM96 geoid) for the corresponding input array point, or {@link ElevationAPI#INVALID_VALUE} if data is missing.
+     * @return Number of valid elevations found. If there is no missing data, this will be equal to the length
+     * of the output array (i.e. the number of points in the input list). In any case, each output array
+     * element will contain the elevation in meters (referenced to the WGS84/EGM96 geoid) for the
+     * corresponding input array point, or {@link ElevationAPI#INVALID_VALUE} if data is missing.
      */
     public int getElevation(final List<double[]> latLon, final double[] output, Mode mode) {
         int retVal = 0;
 
         if (latLon != null) {
-            final ElevationBitmap[] elevationBitmapRef = new ElevationBitmap[]{null};
+            final FastCache fastCache = getNewFastCacheInstance();
 
             for (int i = 0; i < latLon.size(); i++) {
                 final double[] latLonPoint = latLon.get(i);
 
-                final double elevation = getElevation(latLonPoint[0], latLonPoint[1], elevationBitmapRef, mode);
+                final double elevation = getElevation(latLonPoint[0], latLonPoint[1], fastCache, mode);
 
                 output[i] = elevation;
 
@@ -139,7 +151,8 @@ public class ElevationAPI {
      *
      * @param lat Latitude of the location point.
      * @param lon Longitude of the location point.
-     * @return Elevation in meters (referenced to the WGS84/EGM96 geoid), or {@link ElevationAPI#INVALID_VALUE} if data is missing.
+     * @return Elevation in meters (referenced to the WGS84/EGM96 geoid), or
+     * {@link ElevationAPI#INVALID_VALUE} if data is missing.
      */
     public double getElevation(final double lat, final double lon) {
         return getElevation(lat, lon, Mode.BICUBIC);
@@ -151,18 +164,15 @@ public class ElevationAPI {
      * @param lat  Latitude of the location point.
      * @param lon  Longitude of the location point.
      * @param mode Interpolation mode, either {@link Mode#BICUBIC} (default) or {@link Mode#BILINEAR}.
-     * @return Elevation in meters (referenced to the WGS84/EGM96 geoid), or {@link ElevationAPI#INVALID_VALUE} if data is missing.
+     * @return Elevation in meters (referenced to the WGS84/EGM96 geoid), or
+     * {@link ElevationAPI#INVALID_VALUE} if data is missing.
      */
     public double getElevation(final double lat, final double lon, final Mode mode) {
         return getElevation(lat, lon, null, mode);
     }
 
-    protected double getElevation(final double lat, final double lon, ElevationBitmap[] elevationBitmapRef, Mode mode) {
+    public double getElevation(final double lat, final double lon, FastCache fastCache, Mode mode) {
         double elevation = INVALID_VALUE;
-
-        if (elevationBitmapRef == null) {
-            elevationBitmapRef = new ElevationBitmap[]{null};
-        }
 
         // Lat, lon can be negative
         final int hgtLat = (int) Math.floor(lat);
@@ -170,16 +180,12 @@ public class ElevationAPI {
 
         ElevationBitmap elevationBitmap = null;
 
-        if (elevationBitmapRef[0] != null) {
-            elevationBitmap = elevationBitmapRef[0];
+        if (fastCache != null) {
+            elevationBitmap = fastCache.getElevationBitmap(hgtLat, hgtLon);
         } else {
             try {
                 elevationBitmap = (ElevationBitmap) this.elevationCache.getHillshadingBitmap(hgtLat, hgtLon, 0, 0, 0, 0);
             } catch (Exception ignored) {
-            }
-
-            if (elevationBitmap != null) {
-                elevationBitmapRef[0] = elevationBitmap;
             }
         }
 
@@ -199,28 +205,28 @@ public class ElevationAPI {
                 final int nwX = (int) nwXExact;
                 final int nwY = (int) nwYExact;
 
-                final short nw = getNw(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                final short sw = getSw(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                final short se = getSe(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                final short ne = getNe(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
+                final short nw = getNw(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                final short sw = getSw(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                final short se = getSe(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                final short ne = getNe(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
 
                 if (isValid(nw, sw, se, ne)) {
                     final double x = nwXExact - nwX;
                     final double y = 1 - (nwYExact - nwY);
 
                     if (mode == Mode.BICUBIC) {
-                        final short nwnw = getNwnw(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                        final short nnw = getNnw(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                        final short nne = getNne(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                        final short nene = getNene(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                        final short wnw = getWnw(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                        final short ene = getEne(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                        final short wsw = getWsw(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                        final short ese = getEse(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                        final short swsw = getSwsw(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                        final short ssw = getSsw(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                        final short sse = getSse(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
-                        final short sese = getSese(nwX, nwY, width, height, hgtLat, hgtLon, elevationBitmapRef);
+                        final short nwnw = getNwnw(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                        final short nnw = getNnw(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                        final short nne = getNne(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                        final short nene = getNene(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                        final short wnw = getWnw(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                        final short ene = getEne(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                        final short wsw = getWsw(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                        final short ese = getEse(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                        final short swsw = getSwsw(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                        final short ssw = getSsw(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                        final short sse = getSse(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+                        final short sese = getSese(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
 
                         if (isValid(nwnw, wnw, wsw, swsw) && isValid(ssw, sse, sese, ese) && isValid(ene, nene, nne, nnw)) {
                             // Bicubic interpolation
@@ -239,71 +245,71 @@ public class ElevationAPI {
         return elevation;
     }
 
-    protected short getNwnw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x - 1, y - 1, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getNwnw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x - 1, y - 1, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getNnw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x, y - 1, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getNnw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x, y - 1, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getNne(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x + 1, y - 1, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getNne(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x + 1, y - 1, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getNene(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x + 2, y - 1, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getNene(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x + 2, y - 1, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getWnw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x - 1, y, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getWnw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x - 1, y, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getNw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x, y, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getNw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x, y, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getNe(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x + 1, y, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getNe(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x + 1, y, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getEne(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x + 2, y, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getEne(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x + 2, y, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getWsw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x - 1, y + 1, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getWsw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x - 1, y + 1, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getSw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x, y + 1, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getSw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x, y + 1, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getSe(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x + 1, y + 1, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getSe(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x + 1, y + 1, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getEse(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x + 2, y + 1, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getEse(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x + 2, y + 1, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getSwsw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x - 1, y + 2, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getSwsw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x - 1, y + 2, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getSsw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x, y + 2, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getSsw(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x, y + 2, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getSse(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x + 1, y + 2, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getSse(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x + 1, y + 2, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getSese(final int x, final int y, int width, int height, int hgtLat, int hgtLon, ElevationBitmap[] elevationBitmapRef) {
-        return getPoint(x + 2, y + 2, width, height, hgtLat, hgtLon, elevationBitmapRef);
+    protected short getSese(final int x, final int y, int width, int height, int hgtLat, int hgtLon, FastCache fastCache) {
+        return getPoint(x + 2, y + 2, width, height, hgtLat, hgtLon, fastCache);
     }
 
-    protected short getPoint(int x, int y, int width, int height, int hgtLat, int hgtLon, final ElevationBitmap[] elevationBitmapRef) {
+    protected short getPoint(int x, int y, int width, int height, int hgtLat, int hgtLon, final FastCache fastCache) {
         short retVal = INVALID_VALUE;
 
         int xSpill = 0, ySpill = 0;
@@ -317,26 +323,22 @@ public class ElevationAPI {
         }
 
         if (y < 0) {
-            hgtLat -= Hillshading.ShadingLatStep;
+            hgtLat += Hillshading.ShadingLatStep;
             ySpill = y;
         } else if (y >= height) {
-            hgtLat += Hillshading.ShadingLatStep;
+            hgtLat -= Hillshading.ShadingLatStep;
             ySpill = 1 + y - height;
         }
 
         ElevationBitmap elevationBitmap = null;
 
-        if (xSpill != 0 || ySpill != 0) {
+        if (fastCache != null) {
+            elevationBitmap = fastCache.getElevationBitmap(hgtLat, hgtLon);
+        } else {
             try {
                 elevationBitmap = (ElevationBitmap) this.elevationCache.getHillshadingBitmap(hgtLat, hgtLon, 0, 0, 0, 0);
             } catch (Exception ignored) {
             }
-
-            if (elevationBitmap != null) {
-                elevationBitmapRef[0] = elevationBitmap;
-            }
-        } else {
-            elevationBitmap = elevationBitmapRef[0];
         }
 
         if (elevationBitmap != null) {
@@ -376,6 +378,10 @@ public class ElevationAPI {
         return retVal;
     }
 
+    public FastCache getNewFastCacheInstance() {
+        return new FastCache();
+    }
+
     protected short getShortFromBytes(final byte[] buffer, final int index) {
         final int read1 = buffer[index];
         final int read2 = buffer[index + 1];
@@ -401,8 +407,42 @@ public class ElevationAPI {
          */
         BICUBIC,
         /**
-         * Bilinear interpolation mode. Less accurate, somewhat faster. Consider this only if your task is to process millions of elevation points as quickly as possible.
+         * Bilinear interpolation mode. Less accurate, somewhat faster. Consider this only if your task is to
+         * process millions of elevation points as quickly as possible.
          */
         BILINEAR
+    }
+
+    public class FastCache {
+        protected int hgtLat;
+        protected int hgtLon;
+        protected ElevationBitmap elevationBitmap;
+
+        private FastCache() {
+        }
+
+        public ElevationBitmap getElevationBitmap(final int hgtLat, final int hgtLon) {
+            ElevationBitmap output = null;
+
+            if (hgtLat == this.hgtLat && hgtLon == this.hgtLon && this.elevationBitmap != null) {
+                output = this.elevationBitmap;
+            } else {
+                try {
+                    output = (ElevationBitmap) ElevationAPI.this.elevationCache.getHillshadingBitmap(hgtLat, hgtLon, 0, 0, 0, 0);
+                } catch (Exception ignored) {
+                }
+
+                this.elevationBitmap = output;
+                this.hgtLat = hgtLat;
+                this.hgtLon = hgtLon;
+            }
+
+            return output;
+        }
+
+        public void release() {
+            // Allow garbage collection
+            this.elevationBitmap = null;
+        }
     }
 }
