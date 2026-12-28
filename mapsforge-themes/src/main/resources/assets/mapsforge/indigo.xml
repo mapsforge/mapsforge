@@ -2,7 +2,7 @@
 <rendertheme xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" map-background="#F8F8F8" map-background-outside="#222222" version="5" xmlns="http://mapsforge.org/renderTheme" xsi:schemaLocation="http://mapsforge.org/renderTheme https://raw.githubusercontent.com/mapsforge/mapsforge/master/resources/renderTheme.xsd">
 
     <!--
-    VERSION 64, 15th November 2026
+    VERSION 65, 23rd December 2026
     this is the "Indigo" Cruiser theme and is based on the default.xml Mapsforge theme available at:
     https://github.com/mapsforge/mapsforge/tree/master/mapsforge-themes/src/main/resources/assets/mapsforge
     -->
@@ -803,6 +803,7 @@
         <rule e="way" k="admin_level" v="4"> <!-- state border -->
             <line stroke="#4d3300" stroke-linecap="butt" stroke-width="2" />
             <line stroke="#000000" stroke-dasharray="15, 5, 5, 5" stroke-width="0.25" />
+			<pathText display="order" fill="#b3b3b3" font-size="11" font-style="bold" k="name" priority="-100" repeat-gap="500" repeat-start="50" stroke="#000000" stroke-width="2.0" />
         </rule>
         <rule e="way" k="admin_level" v="5" zoom-min="12">
             <line stroke="#4d3300" stroke-linecap="butt" stroke-width="2" />
@@ -1041,7 +1042,7 @@
                 <!--<rule e="way" k="highway" v="service" zoom-min="15">
                     <line stroke="#a6a6a6" stroke-width="1.1" />
                 </rule>-->
-                <rule cat="map_detail" e="way" k="highway" v="cycleway" zoom-min="14">
+                <rule cat="map_detail" e="way" k="highway" v="cycleway" zoom-min="14" zoom-max="17">
                     <line stroke="#a6a6a6" stroke-width="1.0" />
                 </rule>
                 <rule e="way" k="highway" v="cycleway" zoom-min="18">
@@ -1185,7 +1186,7 @@
             <rule e="way" k="highway" v="bridleway" zoom-min="17">
                 <line stroke="#274e72" stroke-dasharray="10,12" stroke-linecap="round" stroke-width="0.6" />
             </rule>
-            <rule cat="map_detail" e="way" k="highway" v="cycleway" zoom-min="14">
+            <rule cat="map_detail" e="way" k="highway" v="cycleway" zoom-min="14" zoom-max="14">
                 <line stroke="#274e72" stroke-width="0.6" />
             </rule>
             <rule e="way" k="highway" v="cycleway" zoom-min="16">
@@ -1367,13 +1368,13 @@
             </rule>
         </rule>
         <!--off-road/track cores-->
-        <rule cat="map_detail" e="way" k="highway" v="footway" zoom-min="15">
+        <rule cat="map_detail" e="way" k="highway" v="footway" zoom-min="15" zoom-max="16">
             <line stroke="#888888" stroke-dasharray="12,1" stroke-linecap="butt" stroke-width="0.3" />
         </rule>
         <rule e="way" k="highway" v="footway" zoom-min="17">
             <line stroke="#888888" stroke-dasharray="12,1" stroke-linecap="butt" stroke-width="0.3" />
         </rule>
-        <rule cat="map_detail" e="way" k="highway" v="path" zoom-min="14">
+        <rule cat="map_detail" e="way" k="highway" v="path" zoom-min="14" zoom-max="16">
             <line stroke="#9C6800" stroke-dasharray="12,1" stroke-linecap="butt" stroke-width="0.5" />
         </rule>
         <rule e="way" k="highway" v="path" zoom-min="17">
@@ -1406,7 +1407,7 @@
         <rule e="way" k="highway" v="bridleway" zoom-min="14">
             <line stroke="#1a1a1a" stroke-dasharray="10,12" stroke-linecap="round" stroke-width="0.6" />
         </rule>
-        <rule cat="map_detail" e="way" k="highway" v="cycleway" zoom-min="14">
+        <rule cat="map_detail" e="way" k="highway" v="cycleway" zoom-min="14" zoom-max="16">
             <line stroke="#1a1a1a" stroke-width="0.8" />
         </rule>
         <rule e="way" k="highway" v="cycleway" zoom-min="17">
@@ -1580,6 +1581,9 @@
         </rule>
         <rule e="node" k="place" v="city" zoom-max="14" zoom-min="12">
             <caption fill="#FFFFFF" font-size="20" font-style="bold" k="name" priority="40" stroke="#000000" stroke-width="2.0" />
+        </rule>
+        <rule e="node" k="place" v="state" zoom-max="9" zoom-min="5">
+            <caption fill="#b3b3b3" font-size="16" font-style="bold_italic" k="name" priority="40" stroke="#000000" stroke-width="2.0" />
         </rule>
         <rule e="node" k="place" v="country" zoom-max="3">
             <caption fill="#FFFFFF" font-size="14" font-style="bold" k="name" priority="50" stroke="#000000" stroke-width="2.0" />
@@ -1817,7 +1821,7 @@
                 </rule>
             </rule>
         </rule>
-        <rule cat="map_detail" e="node" k="highway" v="traffic_signals" zoom-min="15">
+        <rule cat="map_detail" e="node" k="highway" v="traffic_signals" zoom-min="15" zoom-max="16">
             <symbol src="jar:symbols/transport/traffic_lights.svg" />
         </rule>
         <rule e="node" k="highway" v="traffic_signals" zoom-min="17">
@@ -1934,7 +1938,7 @@
         <symbol src="jar:symbols/railway-crossing.svg" />
     </rule>
     <!-- barriers -->
-    <rule cat="map_detail" e="any" k="barrier" v="*" zoom-min="16">
+    <rule cat="map_detail" e="any" k="barrier" v="*" zoom-min="16" zoom-max="17">
         <rule e="node" k="barrier" v="bollard">
             <symbol src="jar:symbols/barrier/bollard.svg" />
         </rule>
