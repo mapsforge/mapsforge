@@ -44,7 +44,7 @@ public class ElevationAPITest {
     private ElevationAPI elevationAPI;
 
     private static double plane(double lat, double lon) {
-        return 1200 * (lat - 45) + 240 * (lon - 6);
+        return 1200 * (lat - 45) + 600 * (lon - 6);
     }
 
     private void writeHgtFile(int lat, int lon, int axisLen) throws IOException {
@@ -71,8 +71,11 @@ public class ElevationAPITest {
         writeHgtFile(45, 7, AXIS_LEN);
         writeHgtFile(46, 6, AXIS_LEN);
         writeHgtFile(46, 7, AXIS_LEN);
-        // Three times the resolution of the others
+        writeHgtFile(45, 8, AXIS_LEN);
+        writeHgtFile(47, 7, AXIS_LEN);
+        // These two have another resolution
         writeHgtFile(46, 8, 3 * AXIS_LEN);
+        writeHgtFile(47, 8, 2 * AXIS_LEN);
 
         elevationAPI = new ElevationAPI(new DemFolderFS(folder.getRoot()));
     }
@@ -129,13 +132,17 @@ public class ElevationAPITest {
 
     @Test
     public void testPointsNearFileWithDifferentResolution() {
-        for (double offset : new double[]{-1.6, -1, -0.7, -0.2}) {
-            assertPlane(46.4, 8 + offset / AXIS_LEN, 0.001);
-        }
+        final double[] offsets = {-2.4, -1.6, -1, -0.7, -0.2, 0, 0.1, 0.2, 0.3, 0.7, 1, 1.6, 2.4};
 
-        // The nearest data point to the north-west is used here
-        for (double offset : new double[]{0, 0.1, 0.2, 0.3}) {
-            assertPlane(46.4, 8 + offset / AXIS_LEN, 1200. / AXIS_LEN);
+        for (double offset : offsets) {
+            // The files contain whole meters, so the plane has small steps
+            assertPlane(46.4, 8 + offset / AXIS_LEN, 1);
+
+            // Close to the corner, points from the files to the north and to the south are needed too
+            for (double offsetLat : new double[]{0.2, 0.7, 1.6}) {
+                assertPlane(46 + offsetLat / AXIS_LEN, 8 + offset / AXIS_LEN, 1);
+                assertPlane(47 - offsetLat / AXIS_LEN, 8 + offset / AXIS_LEN, 1);
+            }
         }
     }
 }

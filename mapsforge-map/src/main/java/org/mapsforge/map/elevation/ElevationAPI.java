@@ -357,14 +357,44 @@ public class ElevationAPI {
                     y = ySpill - 1;
                 }
 
-                // The neighbor can have a different resolution
-                if (elevationBitmap.width != width || elevationBitmap.height != height) {
-                    x = x * elevationBitmap.width / width;
-                    y = y * elevationBitmap.height / height;
-                }
+                if (elevationBitmap.width == width && elevationBitmap.height == height) {
+                    retVal = getPoint(x, y, buffer, width);
+                } else {
+                    // The neighbor has another resolution, so the same place can be between its data points
+                    final double xExact = (double) x * elevationBitmap.width / width;
+                    final double yExact = (double) y * elevationBitmap.height / height;
 
-                retVal = getPoint(x, y, buffer, elevationBitmap.width);
+                    retVal = getPointBetween(xExact, yExact, elevationBitmap.width, elevationBitmap.height, hgtLat, hgtLon, fastCache);
+                }
             }
+        }
+
+        return retVal;
+    }
+
+    /**
+     * Get the elevation of a place between the data points of a file, using bilinear interpolation. The data
+     * points to the east and to the south can be in the next file.
+     */
+    protected short getPointBetween(final double x, final double y, int width, int height, int hgtLat, int hgtLon, final FastCache fastCache) {
+        short retVal = INVALID_VALUE;
+
+        final int nwX = (int) x;
+        final int nwY = (int) y;
+        final double xFract = x - nwX;
+        final double yFract = y - nwY;
+
+        // No need for the next data point if the place is exactly on this one
+        final int seX = xFract > 0 ? nwX + 1 : nwX;
+        final int seY = yFract > 0 ? nwY + 1 : nwY;
+
+        final short nw = getPoint(nwX, nwY, width, height, hgtLat, hgtLon, fastCache);
+        final short sw = getPoint(nwX, seY, width, height, hgtLat, hgtLon, fastCache);
+        final short se = getPoint(seX, seY, width, height, hgtLat, hgtLon, fastCache);
+        final short ne = getPoint(seX, nwY, width, height, hgtLat, hgtLon, fastCache);
+
+        if (isValid(nw, sw, se, ne)) {
+            retVal = (short) Math.round((nw * (1 - xFract) + ne * xFract) * (1 - yFract) + (sw * (1 - xFract) + se * xFract) * yFract);
         }
 
         return retVal;
