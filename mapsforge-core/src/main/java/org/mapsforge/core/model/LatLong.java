@@ -31,7 +31,7 @@ public class LatLong implements Comparable<LatLong> {
      * The RegEx pattern to read WKT points.
      */
     private static final Pattern WKT_POINT_PATTERN = Pattern
-            .compile(".*POINT\\s?\\(([\\d\\.]+)\\s([\\d\\.]+)\\).*");
+            .compile(".*POINT\\s?\\(([-+]?(?:\\d+\\.?\\d*|\\.\\d+))\\s([-+]?(?:\\d+\\.?\\d*|\\.\\d+))\\).*");
 
     /**
      * The internal latitude value.
@@ -68,7 +68,9 @@ public class LatLong implements Comparable<LatLong> {
      */
     public LatLong(String wellKnownText) {
         Matcher m = WKT_POINT_PATTERN.matcher(wellKnownText);
-        m.matches();
+        if (!m.matches()) {
+            throw new IllegalArgumentException("cannot read coordinate, not a valid WKT point: " + wellKnownText);
+        }
         double longitude = Double.parseDouble(m.group(1));
         this.longitude = Parameters.VALIDATE_COORDINATES ? LatLongUtils.validateLongitude(longitude) : longitude;
         double latitude = Double.parseDouble(m.group(2));

@@ -65,6 +65,22 @@ public class LatLongTest {
     }
 
     @Test
+    public void constructor_byWellKnownTextWithNegativeCoordinates_createInstance() {
+        LatLong london = new LatLong("POINT(-0.1276 51.5074)");
+        assertEquals(51.5074, london.getLatitude(), 0d);
+        assertEquals(-0.1276, london.getLongitude(), 0d);
+
+        LatLong sydney = new LatLong("POINT(151.2093 -33.8688)");
+        assertEquals(-33.8688, sydney.getLatitude(), 0d);
+        assertEquals(151.2093, sydney.getLongitude(), 0d);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void constructor_byInvalidWellKnownText_throws() {
+        new LatLong("POINT(foo bar)");
+    }
+
+    @Test
     public void testCompareTo() {
         LatLong oneZero = new LatLong(1, 0);
         LatLong zeroOne = new LatLong(0, 1);
