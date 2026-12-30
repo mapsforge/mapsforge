@@ -65,6 +65,15 @@ public class LatLongUtilsTest {
     }
 
     @Test
+    public void destinationPointAcrossAntimeridianTest() {
+        double twoDegrees = Math.toRadians(2) * LatLongUtils.EQUATORIAL_RADIUS;
+        LatLong east = new LatLong(0, 179).destinationPoint(twoDegrees, 90);
+        LatLong west = new LatLong(0, -179).destinationPoint(twoDegrees, 270);
+        Assert.assertEquals(-179, east.longitude, 1e-10);
+        Assert.assertEquals(179, west.longitude, 1e-10);
+    }
+
+    @Test
     public void doubleToIntTest() {
         int microdegrees = LatLongUtils.degreesToMicrodegrees(DEGREES);
         Assert.assertEquals(MICRO_DEGREES, microdegrees);
