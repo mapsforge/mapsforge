@@ -138,13 +138,7 @@ public abstract class AbstractPoiPersistenceManager implements PoiPersistenceMan
         }
         sb.append(version <= 3 ? DbConstants.FIND_IN_BOX_CLAUSE_WHERE_V3 : DbConstants.FIND_IN_BOX_CLAUSE_WHERE);
         if (orderByPoint != null) {
-            if (version <= 3) {
-                sb.append(" ORDER BY ((").append(orderByPoint.latitude).append(" - poi_index.lat) * (").append(orderByPoint.latitude).append(" - poi_index.lat))")
-                        .append(" + ((").append(orderByPoint.longitude).append(" - poi_index.lon) * (").append(orderByPoint.longitude).append(" - poi_index.lon))");
-            } else {
-                sb.append(" ORDER BY ((").append(orderByPoint.latitude).append(" - poi_index.minLat) * (").append(orderByPoint.latitude).append(" - poi_index.minLat))")
-                        .append(" + ((").append(orderByPoint.longitude).append(" - poi_index.minLon) * (").append(orderByPoint.longitude).append(" - poi_index.minLon))");
-            }
+            PoiCategoryRangeQueryGenerator.appendOrderByDistance(sb, orderByPoint, version);
         } else if (orderByRank) {
             if (version >= 4) {
                 sb.append(" ORDER BY poi_data_fts.rank");
