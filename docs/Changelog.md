@@ -4,13 +4,13 @@
 
 - Map writer improvements [#1833](https://github.com/mapsforge/mapsforge/discussions/1833)
 - Fix map writer POI bytes [#1829](https://github.com/mapsforge/mapsforge/pull/1829)
-- Fix RTL way names on desktop [#1832](https://github.com/mapsforge/mapsforge/pull/1832)
 - Fix ElevationAPI when crossing HGT file boundaries [#1851](https://github.com/mapsforge/mapsforge/pull/1851)
 - MBTiles draw only within the zoom levels of the file [#1852](https://github.com/mapsforge/mapsforge/pull/1852)
 - Fix label position of polygons with multiple way data blocks [#1854](https://github.com/mapsforge/mapsforge/pull/1854)
 - Android: fix reuse of tile bitmaps [#1855](https://github.com/mapsforge/mapsforge/pull/1855)
 - Wrap destination longitude when crossing the antimeridian [#1857](https://github.com/mapsforge/mapsforge/pull/1857)
 - Fix LatLong WKT parsing for negative coordinates [#1858](https://github.com/mapsforge/mapsforge/pull/1858)
+- Desktop: fix RTL way names [#1832](https://github.com/mapsforge/mapsforge/pull/1832)
 - Desktop: fix memory leak of SVG symbols [#1860](https://github.com/mapsforge/mapsforge/pull/1860)
 - Map theme improvements
 - Minor improvements and bug fixes
