@@ -17,11 +17,11 @@ package org.mapsforge.map.awt.graphics;
 
 import com.kitfox.svg.SVGCache;
 import com.kitfox.svg.SVGDiagram;
+import com.kitfox.svg.SVGUniverse;
 import com.kitfox.svg.app.beans.SVGIcon;
-
 import org.mapsforge.core.graphics.GraphicUtils;
 
-import java.awt.Dimension;
+import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -35,8 +35,10 @@ public class AwtSvgBitmap extends AwtResourceBitmap {
 
     public static BufferedImage getResourceBitmap(InputStream inputStream, String name, float scaleFactor, float defaultSize, int width, int height, int percent) throws IOException {
         try {
-            URI uri = SVGCache.getSVGUniverse().loadSVG(inputStream, name);
-            SVGDiagram diagram = SVGCache.getSVGUniverse().getDiagram(uri);
+            // Not the global universe, it would keep the symbols of every loaded theme
+            SVGUniverse universe = new SVGUniverse();
+            URI uri = universe.loadSVG(inputStream, name);
+            SVGDiagram diagram = universe.getDiagram(uri);
 
             double scale = scaleFactor / Math.sqrt((diagram.getHeight() * diagram.getWidth()) / defaultSize);
 
@@ -46,6 +48,7 @@ public class AwtSvgBitmap extends AwtResourceBitmap {
             icon.setAntiAlias(true);
             icon.setAutosize(SVGIcon.AUTOSIZE_STRETCH);
             icon.setPreferredSize(new Dimension((int) bmpSize[0], (int) bmpSize[1]));
+            icon.setSvgUniverse(universe);
             icon.setSvgURI(uri);
             BufferedImage bufferedImage = new BufferedImage(icon.getIconWidth(), icon.getIconHeight(), BufferedImage.TYPE_INT_ARGB);
             icon.paintIcon(null, bufferedImage.createGraphics(), 0, 0);
