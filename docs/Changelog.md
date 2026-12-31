@@ -11,6 +11,7 @@
 - Android: fix reuse of tile bitmaps [#1855](https://github.com/mapsforge/mapsforge/pull/1855)
 - Wrap destination longitude when crossing the antimeridian [#1857](https://github.com/mapsforge/mapsforge/pull/1857)
 - Fix LatLong WKT parsing for negative coordinates [#1858](https://github.com/mapsforge/mapsforge/pull/1858)
+- Desktop: fix memory leak of SVG symbols [#1860](https://github.com/mapsforge/mapsforge/pull/1860)
 - Map theme improvements
 - Minor improvements and bug fixes
 - [Solved issues](https://github.com/mapsforge/mapsforge/issues?q=is%3Aclosed+milestone%3A0.32.0)
