@@ -4,6 +4,7 @@ apply plugin: 'maven-publish'
 dependencies {
     api project(":mapsforge-poi")
     api 'org.xerial:sqlite-jdbc:3.53.4.0'
+    testImplementation "junit:junit:$jUnitVersion"
 }
 
 publishing {

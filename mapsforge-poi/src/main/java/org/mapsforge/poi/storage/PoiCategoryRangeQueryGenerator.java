@@ -70,13 +70,7 @@ public final class PoiCategoryRangeQueryGenerator {
         sb.append(" AND ");
         sb.append(version <= 3 ? DbConstants.FIND_IN_BOX_CLAUSE_WHERE_V3 : DbConstants.FIND_IN_BOX_CLAUSE_WHERE);
         if (orderByPoint != null) {
-            if (version <= 3) {
-                sb.append(" ORDER BY ((").append(orderByPoint.latitude).append(" - poi_index.lat) * (").append(orderByPoint.latitude).append(" - poi_index.lat))")
-                        .append(" + ((").append(orderByPoint.longitude).append(" - poi_index.lon) * (").append(orderByPoint.longitude).append(" - poi_index.lon))");
-            } else {
-                sb.append(" ORDER BY ((").append(orderByPoint.latitude).append(" - poi_index.minLat) * (").append(orderByPoint.latitude).append(" - poi_index.minLat))")
-                        .append(" + ((").append(orderByPoint.longitude).append(" - poi_index.minLon) * (").append(orderByPoint.longitude).append(" - poi_index.minLon))");
-            }
+            appendOrderByDistance(sb, orderByPoint, version);
         } else if (orderByRank) {
             if (version >= 4) {
                 sb.append(" ORDER BY poi_data_fts.rank");
@@ -86,6 +80,18 @@ public final class PoiCategoryRangeQueryGenerator {
             sb.append(" LIMIT ?");
         }
         return sb.append(";").toString();
+    }
+
+    /**
+     * Orders the results by their distance to a point. A degree of longitude is shorter than a degree
+     * of latitude by the cosine of the latitude, so the longitude differences are scaled by it.
+     */
+    static void appendOrderByDistance(StringBuilder sb, LatLong point, int version) {
+        String lat = version <= 3 ? "poi_index.lat" : "poi_index.minLat";
+        String lon = version <= 3 ? "poi_index.lon" : "poi_index.minLon";
+        double cos = Math.cos(Math.toRadians(point.latitude));
+        sb.append(" ORDER BY ((").append(point.latitude).append(" - ").append(lat).append(") * (").append(point.latitude).append(" - ").append(lat).append("))")
+                .append(" + ((").append(point.longitude).append(" - ").append(lon).append(") * (").append(point.longitude).append(" - ").append(lon).append(") * ").append(cos * cos).append(")");
     }
 
     /**
